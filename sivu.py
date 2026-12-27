@@ -23,9 +23,36 @@ def hae(polku):
         return json.load(r)
 
 
+def sekunnit(aika):
+    m, s = aika.split(":")
+    return int(m) * 60 + int(s)
+
+
+def torjunta(pelit):
+    """Torjuntaprosentti listasta (torjunnat, kohti tulleet laukaukset)."""
+    laukaukset = sum(p[1] for p in pelit)
+    return round(100 * sum(p[0] for p in pelit) / laukaukset, 1) if laukaukset else None
+
+
+def tulevat_ottelut():
+    ottelut = []
+    try:
+        viikko = hae(f"/schedule/{date.today().isoformat()}").get("gameWeek", [])
+    except Exception as e:
+        print(f"Tulevien otteluiden haku epäonnistui ({e})")
+        return ottelut
+    for paiva in viikko:
+        for peli in paiva.get("games", []):
+            if peli.get("gameType") in (2, 3) and peli.get("gameState") in ("FUT", "PRE"):
+                ottelut.append([peli["startTimeUTC"],
+                                peli["homeTeam"]["abbrev"], peli["awayTeam"]["abbrev"]])
+    return sorted(ottelut)
+
+
 def main():
     joukkueet = defaultdict(list)  # (tehdyt, päästetyt, omat lauk., vast. lauk.)
     pelaajat = {}                  # id -> [nimi, joukkue, pelit, laukaukset]
+    vahdit = {}                    # id -> maalivahdin tiedot
     nahdyt, virheet = set(), 0
 
     for i in range(PAIVIA, -1, -1):
@@ -56,6 +83,20 @@ def main():
                         r[1] = oma["abbrev"]
                         r[2] += 1
                         r[3] += p.get("sog", p.get("shots", 0))
+                    pelanneet = [g for g in tiedot.get("goalies", [])
+                                 if sekunnit(g.get("toi", "0:00")) > 0]
+                    for g in pelanneet:
+                        v = vahdit.setdefault(g["playerId"], {
+                            "nimi": g["name"]["default"], "j": "", "voitot": 0,
+                            "paastetyt": 0, "aika": 0, "nolla": 0, "pelit": []})
+                        paastetyt = g.get("goalsAgainst", 0)
+                        v["j"] = oma["abbrev"]
+                        v["voitot"] += g.get("decision") == "W"
+                        v["paastetyt"] += paastetyt
+                        v["aika"] += sekunnit(g["toi"])
+                        v["nolla"] += len(pelanneet) == 1 and paastetyt == 0
+                        kohti = g.get("shotsAgainst", 0)
+                        v["pelit"].append((kohti - paastetyt, kohti))
                 nahdyt.add(peli["id"])
             except Exception as e:
                 print(f"Ottelu {peli['id']} epäonnistui ({e})")
@@ -66,15 +107,22 @@ def main():
         raise SystemExit(f"Haku epäonnistui ({virheet} virhettä), vanha sivu säilyy.")
 
     ka = lambda o, k: round(sum(p[k] for p in o) / len(o), 2)
-    data = {"pvm": date.today().strftime("%d.%m.%Y"), "j": {}, "p": []}
+    data = {"pvm": date.today().strftime("%d.%m.%Y"), "j": {}, "top": {},
+            "mv": [], "tulevat": tulevat_ottelut()}
     for j, o in joukkueet.items():
         v = o[-10:]
         data["j"][j] = {"v": sum(p[0] > p[1] for p in v), "n": len(v),
                         "tm": ka(v, 0), "pm": ka(v, 1), "l": ka(v, 2), "vl": ka(v, 3)}
-    for nimi, j, n, l in pelaajat.values():
-        if n >= MIN_PELIT:
-            data["p"].append([nimi, j, n, round(l / n, 2)])
-    data["p"].sort(key=lambda r: r[3], reverse=True)
+        omat = [[nimi, n, round(l / n, 2)] for nimi, jj, n, l in pelaajat.values()
+                if jj == j and n >= MIN_PELIT]
+        data["top"][j] = sorted(omat, key=lambda r: r[2], reverse=True)[:5]
+    for v in vahdit.values():
+        # nimi, joukkue, pelit, voitot, torj-%, päästetyt/60 min, nollapelit, torj-% 5 viime
+        data["mv"].append([v["nimi"], v["j"], len(v["pelit"]), v["voitot"],
+                           torjunta(v["pelit"]),
+                           round(v["paastetyt"] * 3600 / v["aika"], 2), v["nolla"],
+                           torjunta(v["pelit"][-5:])])
+    data["mv"].sort(key=lambda r: r[4] or 0, reverse=True)
     js = json.dumps(data).replace("<", "\\u003c")
     with open("index.html", "w", encoding="utf-8") as f:
         f.write(SIVU.replace("__DATA__", js))
@@ -89,26 +137,39 @@ SIVU = """<!doctype html><html lang="fi"><head><meta charset="utf-8">
 body{font-family:system-ui,sans-serif;max-width:600px;margin:auto;padding:12px;background:var(--bg);color:var(--teksti)}
 h1{background:linear-gradient(120deg,#0a3d91,#c8102e);color:#fff;padding:18px;border-radius:14px;margin:0}
 h2{font-size:18px;border-left:5px solid #c8102e;padding-left:8px}
-table{width:100%;border-collapse:collapse;margin-bottom:24px;background:var(--kortti);border-radius:12px;overflow:hidden;font-size:15px}
+h3{font-size:15px;margin:8px 0}
+.vieri{overflow-x:auto;margin-bottom:24px}
+table{width:100%;border-collapse:collapse;background:var(--kortti);border-radius:12px;overflow:hidden;font-size:15px}
 td,th{padding:8px 6px;border-bottom:1px solid var(--viiva);text-align:right}
 th{background:#0a3d91;color:#fff}
 td:first-child,th:first-child{text-align:left}
 img{width:28px;height:28px;background:#fff;border-radius:50%;padding:2px;vertical-align:middle;margin-right:6px}
 .paras{background:#1f9d5533;font-weight:700}
 select{font-size:18px;padding:8px;width:48%;border-radius:10px;border:2px solid #0a3d91}
+#ottelu{width:100%;margin-bottom:8px}
+details{margin-bottom:8px}
+summary{background:var(--kortti);padding:10px;border-radius:10px;cursor:pointer;font-weight:700}
 </style></head><body>
 <h1>NHL-tilastot</h1><p id="pvm"></p>
-<h2>Vertailu</h2><select id="a"></select> <select id="b"></select><table id="vert"></table>
-<h2>Vire ja puolustus (10 peliä)</h2><table id="joukkueet"></table>
-<h2>Laukaukset per pelaaja</h2><table id="pelaajat"></table>
+<h2>Tulevien otteluiden vertailu</h2>
+<select id="ottelu"></select>
+<select id="a" aria-label="Kotijoukkue"></select> <select id="b" aria-label="Vierasjoukkue"></select>
+<div class="vieri"><table id="vert"></table></div>
+<div id="vertlisa"></div>
+<h2>Vire ja puolustus (10 peliä)</h2><div class="vieri"><table id="joukkueet"></table></div>
+<h2>Joukkueiden top 5 laukojat</h2><div id="top"></div>
+<h2>Maalivahdit (väh. 5 ottelua)</h2><div class="vieri"><table id="vahdit"></table></div>
 <script>
 const D=__DATA__;
 const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;");
-const solu=c=>D.j[c]?'<img alt="" src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(c)+'_light.svg">'+esc(c):esc(c);
-const taulu=(id,rivit)=>$(id).innerHTML=rivit.map((r,i)=>"<tr>"+r.map(c=>(i?"<td>":"<th>")+solu(c)+(i?"</td>":"</th>")).join("")+"</tr>").join("");
+const solu=c=>D.j[c]?'<img alt="" src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(c)+'_light.svg">'+esc(c):esc(c===null?"-":c);
+const rivitHtml=rivit=>rivit.map((r,i)=>"<tr>"+r.map(c=>(i?"<td>":"<th>")+solu(c)+(i?"</td>":"</th>")).join("")+"</tr>").join("");
+const taulu=(id,rivit)=>$(id).innerHTML=rivitHtml(rivit);
+const lohko=(otsikko,rivit)=>"<h3>"+esc(otsikko)+'</h3><div class="vieri"><table>'+rivitHtml(rivit)+"</table></div>";
+const laukojat=j=>[["Pelaaja","Pelit","Lauk/ott"],...(D.top[j]||[])];
 const nimet=Object.keys(D.j).sort();
-$("pvm").textContent="Päivitetty "+D.pvm;
+$("pvm").textContent="Päivitetty "+D.pvm+". Tilastot viimeisiltä 90 päivältä.";
 for(const id of ["a","b"]) $(id).innerHTML=nimet.map(n=>"<option>"+esc(n)+"</option>").join("");
 $("b").selectedIndex=1;
 function vertaa(){
@@ -119,10 +180,29 @@ function vertaa(){
   const p=k=="v"?x.v/x.n:x[k], q=k=="v"?y.v/y.n:y[k];
   if(p!=q) tr.cells[(p>q)!=pieni?1:2].className="paras";
  });
+ $("vertlisa").innerHTML=[a,b].map(j=>
+  lohko(j+": top 5 laukojat",laukojat(j))+
+  lohko(j+": maalivahdit",[["Maalivahti","Ott","Torj-%","PM/ott","Viim. 5"],
+   ...D.mv.filter(m=>m[1]==j).sort((p,q)=>q[2]-p[2]).map(m=>[m[0],m[2],m[4],m[5],m[7]])])
+ ).join("");
 }
-$("a").onchange=$("b").onchange=vertaa; vertaa();
-taulu("joukkueet",[["Joukkue","Voitot","PM","Vast. lauk"],...nimet.sort((a,b)=>D.j[b].v-D.j[a].v).map(n=>[n,D.j[n].v+"/"+D.j[n].n,D.j[n].pm,D.j[n].vl])]);
-taulu("pelaajat",[["Pelaaja","Joukkue","Pelit","Lauk/ott"],...D.p.slice(0,30)]);
+const tulevat=D.tulevat.filter(o=>D.j[o[1]]&&D.j[o[2]]);
+const aika=t=>new Date(t).toLocaleString("fi-FI",{weekday:"short",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
+$("ottelu").innerHTML=tulevat.length
+ ?tulevat.map((o,i)=>'<option value="'+i+'">'+esc(aika(o[0])+"  "+o[1]+" - "+o[2])+"</option>").join("")
+ :"<option>Ei tulevia otteluita, valitse joukkueet alta</option>";
+function valitseOttelu(){
+ const o=tulevat[$("ottelu").value];
+ if(o){$("a").value=o[1];$("b").value=o[2];}
+ vertaa();
+}
+$("ottelu").onchange=valitseOttelu;
+$("a").onchange=$("b").onchange=vertaa;
+valitseOttelu();
+taulu("joukkueet",[["Joukkue","Voitot","PM","Vast. lauk"],...[...nimet].sort((a,b)=>D.j[b].v-D.j[a].v).map(n=>[n,D.j[n].v+"/"+D.j[n].n,D.j[n].pm,D.j[n].vl])]);
+$("top").innerHTML=nimet.map(j=>"<details><summary>"+solu(j)+'</summary><div class="vieri"><table>'+rivitHtml(laukojat(j))+"</table></div></details>").join("");
+taulu("vahdit",[["Maalivahti","Joukkue","Ott","V","Torj-%","PM/ott","NP"],...D.mv.filter(m=>m[2]>=5).map(m=>m.slice(0,7))]);
 </script></body></html>"""
 
-main()
+if __name__ == "__main__":
+    main()
