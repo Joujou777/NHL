@@ -134,7 +134,7 @@ SIVU = """<!doctype html><html lang="fi"><head><meta charset="utf-8">
 <title>NHL-tilastot</title><style>
 :root{color-scheme:light dark;--bg:#eef2f8;--kortti:#fff;--teksti:#14213d;--viiva:#dde3ee}
 @media(prefers-color-scheme:dark){:root{--bg:#0b1220;--kortti:#17223a;--teksti:#e8eefc;--viiva:#2a3756}}
-body{font-family:system-ui,sans-serif;max-width:600px;margin:auto;padding:12px;background:var(--bg);color:var(--teksti)}
+body{font-family:system-ui,sans-serif;max-width:1200px;margin:auto;padding:12px;background:var(--bg);color:var(--teksti)}
 h1{background:linear-gradient(120deg,#0a3d91,#c8102e);color:#fff;padding:18px;border-radius:14px;margin:0}
 h2{font-size:18px;border-left:5px solid #c8102e;padding-left:8px}
 h3{font-size:15px;margin:8px 0}
@@ -147,18 +147,20 @@ img{width:28px;height:28px;background:#fff;border-radius:50%;padding:2px;vertica
 .paras{background:#1f9d5533;font-weight:700}
 select{font-size:18px;padding:8px;width:48%;border-radius:10px;border:2px solid #0a3d91}
 #ottelu{width:100%;margin-bottom:8px}
-details{margin-bottom:8px}
-summary{background:var(--kortti);padding:10px;border-radius:10px;cursor:pointer;font-weight:700}
+.rinnan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 20px;align-items:start}
+.rinnan>*{min-width:0}
+#top{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 16px}
+#top>*{min-width:0}
 </style></head><body>
 <h1>NHL-tilastot</h1><p id="pvm"></p>
 <h2>Tulevien otteluiden vertailu</h2>
 <select id="ottelu"></select>
 <select id="a" aria-label="Kotijoukkue"></select> <select id="b" aria-label="Vierasjoukkue"></select>
 <div class="vieri"><table id="vert"></table></div>
-<div id="vertlisa"></div>
-<h2>Vire ja puolustus (10 peliä)</h2><div class="vieri"><table id="joukkueet"></table></div>
+<div id="vertlisa" class="rinnan"></div>
+<div class="rinnan"><section><h2>Vire ja puolustus (10 peliä)</h2><div class="vieri"><table id="joukkueet"></table></div></section>
+<section><h2>Maalivahdit (väh. 5 ottelua)</h2><div class="vieri"><table id="vahdit"></table></div></section></div>
 <h2>Joukkueiden top 5 laukojat</h2><div id="top"></div>
-<h2>Maalivahdit (väh. 5 ottelua)</h2><div class="vieri"><table id="vahdit"></table></div>
 <script>
 const D=__DATA__;
 const $=id=>document.getElementById(id);
@@ -180,10 +182,10 @@ function vertaa(){
   const p=k=="v"?x.v/x.n:x[k], q=k=="v"?y.v/y.n:y[k];
   if(p!=q) tr.cells[(p>q)!=pieni?1:2].className="paras";
  });
- $("vertlisa").innerHTML=[a,b].map(j=>
+ $("vertlisa").innerHTML=[a,b].map(j=>"<div>"+
   lohko(j+": top 5 laukojat",laukojat(j))+
   lohko(j+": maalivahdit",[["Maalivahti","Ott","Torj-%","PM/ott","Viim. 5"],
-   ...D.mv.filter(m=>m[1]==j).sort((p,q)=>q[2]-p[2]).map(m=>[m[0],m[2],m[4],m[5],m[7]])])
+   ...D.mv.filter(m=>m[1]==j).sort((p,q)=>q[2]-p[2]).map(m=>[m[0],m[2],m[4],m[5],m[7]])])+"</div>"
  ).join("");
 }
 const tulevat=D.tulevat.filter(o=>D.j[o[1]]&&D.j[o[2]]);
@@ -200,7 +202,7 @@ $("ottelu").onchange=valitseOttelu;
 $("a").onchange=$("b").onchange=vertaa;
 valitseOttelu();
 taulu("joukkueet",[["Joukkue","Voitot","PM","Vast. lauk"],...[...nimet].sort((a,b)=>D.j[b].v-D.j[a].v).map(n=>[n,D.j[n].v+"/"+D.j[n].n,D.j[n].pm,D.j[n].vl])]);
-$("top").innerHTML=nimet.map(j=>"<details><summary>"+solu(j)+'</summary><div class="vieri"><table>'+rivitHtml(laukojat(j))+"</table></div></details>").join("");
+$("top").innerHTML=nimet.map(j=>"<div><h3>"+solu(j)+'</h3><div class="vieri"><table>'+rivitHtml(laukojat(j))+"</table></div></div>").join("");
 taulu("vahdit",[["Maalivahti","Joukkue","Ott","V","Torj-%","PM/ott","NP"],...D.mv.filter(m=>m[2]>=5).map(m=>m.slice(0,7))]);
 </script></body></html>"""
 
