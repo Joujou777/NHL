@@ -208,7 +208,7 @@ def main():
                         v["nolla"] += len(pelanneet) == 1 and paastetyt == 0
                         kohti = g.get("shotsAgainst", 0)
                         v["pelit"].append((kohti - paastetyt, kohti))
-                        v["loki"].append((pvm, toinen["abbrev"], kohti - paastetyt, kohti))
+                        v["loki"].append((pvm, toinen["abbrev"], kohti - paastetyt, kohti, g["toi"]))
                 nahdyt.add(peli["id"])
                 try:
                     erikoiset = ylivoimat(peli["id"])
@@ -280,7 +280,7 @@ def main():
                                   f"{x[3]}+{x[4]}, {x[2]} lauk, {x[5] // 60}:{x[5] % 60:02d}", x[3] + x[4]])
         elif pid in vahdit:
             x = vahdit[pid]["loki"][-1]
-            data["suomi"].append([pid, nimi, j, x[0], x[1], f"{x[2]}/{x[3]} torjuntaa", 0])
+            data["suomi"].append([pid, nimi, j, x[0], x[1], f"{x[2]}/{x[3]} torjuntaa, {x[4]}", 0])
     data["suomi"].sort(key=lambda t: (t[3], t[6]), reverse=True)
     data["mv"].sort(key=lambda r: r[4] or 0, reverse=True)
     js = json.dumps(data).replace("<", "\\u003c")
@@ -297,9 +297,9 @@ SIVU = """<!doctype html><html lang="fi"><head><meta charset="utf-8">
 @media(prefers-color-scheme:dark){:root{--bg:#0a111c;--kortti:#121c2c;--teksti:#e9f0fa;--himmea:#93a3b8;--viiva:#223047;--a:#5b8cff;--b:#ff5d6c}}
 body{font:16px/1.4 Barlow,system-ui,sans-serif;max-width:1100px;margin:auto;padding:16px;background:var(--bg);color:var(--teksti)}
 h1,h2,h3,.luku{font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:700}
-h1{font-size:44px;margin:0;padding:34px 20px;border-radius:40px;text-align:center;color:#0d1b2a;border:4px solid #0d1b2a;
-background:radial-gradient(circle at 50% 50%,transparent 42px,#1857d6 43px 46px,transparent 47px),linear-gradient(90deg,transparent 28%,#1857d6 28% 29.2%,transparent 29.2% 49.5%,#d62839 49.5% 50.5%,transparent 50.5% 70.8%,#1857d6 70.8% 72%,transparent 72%),#eef7ff}
-h1 span{background:#eef7ffe6;padding:2px 14px;border-radius:10px}
+h1{display:flex;align-items:center;gap:18px;margin:0;padding:18px 24px;border-radius:16px;font-size:34px;letter-spacing:.5px;color:#fff;background:linear-gradient(110deg,#05070b 55%,#14233b);border-bottom:4px solid #c8102e}
+h1 img{width:64px;height:64px;background:none;border-radius:0;padding:0;margin:0}
+h1 span{padding-left:18px;border-left:1px solid #ffffff40}
 .kortit{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:20px}
 .kortti{background:var(--kortti);border-radius:16px;padding:14px;border-top:5px solid var(--a);text-align:left;font:inherit;color:inherit;border-inline:0;border-bottom:0}
 button.kortti{cursor:pointer}.kortti[aria-pressed=true]{outline:3px solid var(--b)}
@@ -308,6 +308,8 @@ button.kortti{cursor:pointer}.kortti[aria-pressed=true]{outline:3px solid var(--
 .pelaaja{display:flex;align-items:center;gap:10px;margin-top:10px}
 .kasvo{width:44px;height:44px;border-radius:50%;background:#dbe8f5;object-fit:cover;padding:0;margin-right:8px;flex:none}
 #ottelu{display:none}
+[data-pelaaja]{cursor:pointer;border-radius:10px}[data-pelaaja]:hover{background:var(--viiva)}
+.tulos img.havio{opacity:.3}
 #suosikit button{border:2px solid transparent;background:none;border-radius:12px;padding:4px;cursor:pointer}
 #suosikit button[aria-pressed=true]{border-color:var(--b);background:var(--kortti)}
 #suosikit img{margin:0;width:34px;height:34px}
@@ -343,10 +345,9 @@ summary{cursor:pointer;font-weight:600;background:var(--kortti);padding:12px;bor
 #top{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 16px}
 .rinnan>*,#top>*{min-width:0}
 </style></head><body>
-<h1><span>🏒 NHL-tilastot</span></h1><p id="pvm"></p>
+<h1><img alt="NHL" src="https://assets.nhle.com/logos/nhl/svg/NHL_light.svg" onerror="this.remove()"><span>Tilastot</span></h1><p id="pvm"></p>
 <nav id="paa"></nav><nav id="ala"></nav>
-<section id="s-yo"><h2 id="yootsikko"></h2><div id="yo" class="kortit"></div></section>
-<section id="s-suomi"><h2>🇫🇮 Suomalaiset: viimeisin ottelu</h2><div id="suomi" class="kortit"></div></section>
+<section id="s-yo"><h2 id="yootsikko"></h2><div id="yo" class="kortit"></div><h2>🇫🇮 Suomalaiset</h2><div id="suomi" class="kortit"></div></section>
 <section id="s-peliaika"><p>Keskimääräinen jääaika minuutteina: viimeiset 5 peliä verrattuna kauteen (väh. 10 peliä).</p><div class="rinnan"><div><h2>Rooli kasvaa</h2><div class="vieri"><table id="aikaylos"></table></div></div><div><h2>Rooli pienenee</h2><div class="vieri"><table id="aikaalas"></table></div></div></div></section>
 <section id="s-ottelut">
 <h2>Tulevat ottelut</h2><details><summary>⭐ Omat suosikkijoukkueet</summary><div id="suosikit"></div></details>
@@ -454,13 +455,14 @@ function parhaat(id,e){
  taulu(id,[["Joukkue","O","V","H","JA","P","P-%"],...[...D.sarja].sort((a,b)=>pros(b)-pros(a)).map(t=>[t.j,t[e+"GamesPlayed"],t[e+"Wins"],t[e+"Losses"],t[e+"OtLosses"],t[e+"Points"],(100*pros(t)).toFixed(1)])]);
 }
 parhaat("koti","home"); parhaat("vieras","road");
+const pelaajakortti=p=>'<div class="pelaaja">'+kasvo(D.kuva[p[8]])+"<h3>"+esc(p[0])+" ("+esc(p[1])+"), jääaika "+p[9]+" min / ottelu</h3></div>"+'<div class="pylvaat">'+p[5].map(x=>"<div>"+x[2]+'<i style="height:'+x[2]/Math.max(1,...p[5].map(y=>y[2]))*75+'px"></i></div>').join("")+"</div><p>Laukaukset, uusin oikealla</p>"+lohko(p[0]+" ("+p[1]+"): "+p[2]+" ottelua, "+p[3]+" laukausta ja "+p[4]+" pistettä / ottelu",
+    [["Päivä","Vastus","Lauk","M","S"],...[...p[5]].reverse().map(x=>[pv(x[0]),x[1],x[2],x[3],x[4]])]);
 $("haku").oninput=()=>{
  const q=$("haku").value.trim().toLowerCase();
  if(q.length<2){$("tulos").innerHTML="";return;}
  const osumat=D.pel.filter(p=>p[0].toLowerCase().includes(q));
  $("tulos").innerHTML=!osumat.length?"<p>Ei osumia. Kokeile pelkkää sukunimeä.</p>"
-  :osumat.slice(0,5).map(p=>'<div class="pelaaja">'+kasvo(D.kuva[p[8]])+"<h3>"+esc(p[0])+" ("+esc(p[1])+"), jääaika "+p[9]+" min / ottelu</h3></div>"+'<div class="pylvaat">'+p[5].map(x=>"<div>"+x[2]+'<i style="height:'+x[2]/Math.max(1,...p[5].map(y=>y[2]))*75+'px"></i></div>').join("")+"</div><p>Laukaukset, uusin oikealla</p>"+lohko(p[0]+" ("+p[1]+"): "+p[2]+" ottelua, "+p[3]+" laukausta ja "+p[4]+" pistettä / ottelu",
-    [["Päivä","Vastus","Lauk","M","S"],...[...p[5]].reverse().map(x=>[pv(x[0]),x[1],x[2],x[3],x[4]])])).join("")
+  :osumat.slice(0,5).map(pelaajakortti).join("")
    +(osumat.length>5?"<p>Osumia on "+osumat.length+", tarkenna hakua.</p>":"");
 };
 function kuumat(id,ka,viisi){
@@ -481,13 +483,23 @@ document.addEventListener("click",e=>{
  }).forEach(r=>r.parentNode.appendChild(r));
 });
 $("yootsikko").textContent="Tulokset "+pv(D.yo.pvm);
-$("yo").innerHTML=D.yo.pelit.map(g=>'<div class="kortti"><div class="tulos luku">'+logo(g[0])+"<span>"+g[2]+" - "+g[3]+"</span>"+logo(g[1])+"</div>"+g[4].map(t=>'<div class="pelaaja">'+kasvo(D.kuva[t[0]])+"<div><b>"+esc(t[1])+"</b><br>"+t[2]+"+"+t[3]+", "+t[4]+" laukausta</div></div>").join("")+"</div>").join("");
-$("suomi").innerHTML=D.suomi.map(f=>'<div class="kortti"><div class="pelaaja">'+kasvo(D.kuva[f[0]])+"<div><h3>"+esc(f[1])+"</h3>"+logo(f[2])+" vs "+esc(f[4])+", "+pv(f[3])+"</div></div><p>"+esc(f[5])+"</p></div>").join("")||"<p>Tietoja ei saatu haettua.</p>";
+const VARIT={ANA:"#f47a38",BOS:"#ffb81c",BUF:"#003087",CGY:"#c8102e",CAR:"#ce1126",CHI:"#cf0a2c",COL:"#6f263d",CBJ:"#002654",DAL:"#006847",DET:"#ce1126",EDM:"#ff4c00",FLA:"#c8102e",LAK:"#111111",MIN:"#154734",MTL:"#af1e2d",NSH:"#ffb81c",NJD:"#ce1126",NYI:"#00539b",NYR:"#0038a8",OTT:"#c52032",PHI:"#f74902",PIT:"#fcb514",SJS:"#006d75",SEA:"#001628",STL:"#002f87",TBL:"#002868",TOR:"#00205b",UTA:"#6cace4",VAN:"#00205b",VGK:"#b4975a",WSH:"#c8102e",WPG:"#041e42"};
+const vari=j=>VARIT[j]||"#1857d6";
+const klikattava=id=>D.pel.some(p=>p[8]==id)?' data-pelaaja="'+id+'"':"";
+const tulosLogo=(j,havio)=>havio?logo(j).replace("<img ",'<img class="havio" '):logo(j);
+$("yo").innerHTML=D.yo.pelit.map(g=>'<div class="kortti" style="border-top:6px solid;border-image:linear-gradient(90deg,'+vari(g[0])+" 50%,"+vari(g[1])+' 50%) 1"><div class="tulos luku">'+tulosLogo(g[0],g[2]<g[3])+"<span>"+g[2]+" - "+g[3]+"</span>"+tulosLogo(g[1],g[3]<g[2])+"</div>"+g[4].map(t=>'<div class="pelaaja"'+klikattava(t[0])+">"+kasvo(D.kuva[t[0]])+"<div><b>"+esc(t[1])+"</b><br>"+t[2]+"+"+t[3]+", "+t[4]+" laukausta</div></div>").join("")+"</div>").join("");
+$("suomi").innerHTML=D.suomi.filter(f=>f[3]==D.yo.pvm).map(f=>'<div class="kortti"><div class="pelaaja"'+klikattava(f[0])+">"+kasvo(D.kuva[f[0]])+"<div><h3>"+esc(f[1])+"</h3>"+logo(f[2])+" vs "+esc(f[4])+"</div></div><p>"+esc(f[5])+"</p></div>").join("")||"<p>Ei suomalaisia viime yön peleissä.</p>";
+document.addEventListener("click",e=>{
+ const el=e.target.closest("[data-pelaaja]"); if(!el) return;
+ const p=D.pel.find(x=>x[8]==el.dataset.pelaaja);
+ $("haku").value=p[0]; $("tulos").innerHTML=pelaajakortti(p);
+ location.hash="haku"; window.scrollTo(0,0);
+});
 const ajat=D.pel.filter(p=>p[2]>=10).map(p=>[p[0],p[1],p[9],p[10],+(p[10]-p[9]).toFixed(1)]).sort((a,b)=>b[4]-a[4]);
 const aikaotsikko=["Pelaaja","Joukkue","Kausi","Viim. 5","Ero"];
 taulu("aikaylos",[aikaotsikko,...ajat.slice(0,15)]); taulu("aikaalas",[aikaotsikko,...ajat.slice(-15).reverse()]);
-const ryhmat={"Viime yö":["yo"],Suomalaiset:["suomi"],Ottelut:["ottelut"],Joukkueet:["sarja","kv","vire","yvav"],Pelaajat:["haku","kuumat","peliaika","porssi","laukojat","mv"]};
-const nimike={yo:"Viime yö",suomi:"Suomalaiset",peliaika:"Peliaika",ottelut:"Ottelut",sarja:"Sarjataulukko",kv:"Koti ja vieras",vire:"Vire",yvav:"Yli- ja alivoima",haku:"Haku",kuumat:"Kuumat",porssi:"Pistepörssi",laukojat:"Top 5 laukojat",mv:"Maalivahdit"};
+const ryhmat={"Viime yö":["yo"],Ottelut:["ottelut"],Joukkueet:["sarja","kv","vire","yvav"],Pelaajat:["haku","kuumat","peliaika","porssi","laukojat","mv"]};
+const nimike={yo:"Viime yö",peliaika:"Peliaika",ottelut:"Ottelut",sarja:"Sarjataulukko",kv:"Koti ja vieras",vire:"Vire",yvav:"Yli- ja alivoima",haku:"Haku",kuumat:"Kuumat",porssi:"Pistepörssi",laukojat:"Top 5 laukojat",mv:"Maalivahdit"};
 function nappi(k,teksti,valittu){return '<button data-o="'+k+'" aria-pressed="'+valittu+'">'+teksti+"</button>";}
 function nayta(){
  const h=location.hash.slice(1), valittu=nimike[h]?h:"yo";
