@@ -177,11 +177,20 @@ def pistemiehet(ottelu):
                 yield f"{paras['athlete']['displayName']} {paras['displayValue']} p"
 
 
+def kuukaudet(polku, alku, loppu):
+    """Ottelut kuukausi kerrallaan: ESPN ei enää hyväksy päivämäärävälejä."""
+    ottelut, kk = {}, alku.replace(day=1)
+    while kk <= loppu:
+        for t in espn(f"site/v2/sports/{polku}/scoreboard?dates={kk:%Y%m}&limit=500")["events"]:
+            ottelut[t["id"]] = t
+        kk = (kk + timedelta(days=32)).replace(day=1)
+    return list(ottelut.values())
+
+
 def kauden_ottelut(polku):
     """Kauden päättyneet ottelut aikajärjestyksessä."""
     vuosi = date.today().year - (date.today().month < 7)
-    vali = f"{vuosi}0701-{date.today():%Y%m%d}"
-    ottelut = espn(f"site/v2/sports/{polku}/scoreboard?dates={vali}&limit=1000")["events"]
+    ottelut = kuukaudet(polku, date(vuosi, 7, 1), date.today())
     pelatut = [t for t in ottelut if t["status"]["type"].get("completed")
                and t.get("season", {}).get("slug") != "preseason"]
     print(f"  kaudelta {len(pelatut)} pelattua ottelua")
@@ -254,12 +263,13 @@ def nba_porssit(ottelut):
 def muut_liigat():
     """Tulokset, tulevat ottelut ja sarjataulukot ESPN:n avoimesta rajapinnasta."""
     liigat = []
-    vali = "-".join((date.today() + timedelta(days=d)).strftime("%Y%m%d") for d in (-14, 14))
+    alku, loppu = date.today() - timedelta(days=14), date.today() + timedelta(days=14)
     for nimi, polku in LIIGAT:
         liiga = {"nimi": nimi, "koris": polku.startswith("basketball"),
                  "tulokset": [], "tulevat": [], "taulukot": [], "porssi": []}
         try:
-            tapahtumat = espn(f"site/v2/sports/{polku}/scoreboard?dates={vali}&limit=300")["events"]
+            tapahtumat = [t for t in kuukaudet(polku, alku, loppu)
+                          if f"{alku}" <= t["date"][:10] <= f"{loppu}"]
             for t in sorted(tapahtumat, key=lambda t: t["date"]):
                 osapuolet = {c["homeAway"]: c for c in t["competitions"][0]["competitors"]}
                 tila = t["status"]["type"]
