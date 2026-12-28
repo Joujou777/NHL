@@ -1,6 +1,8 @@
 import json
 import ssl
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from collections import defaultdict
 from datetime import date, timedelta
@@ -84,20 +86,34 @@ def tulevat_ottelut(kokoonpanot, pelipaivat):
 def erikoistilanteet():
     """Yli- ja alivoimaprosentit koko runkosarjalta: [joukkue, YV-%, AV-%]."""
     vuosi = date.today().year - (date.today().month < 9)
-    url = ("https://api.nhle.com/stats/rest/en/team/summary?cayenneExp="
-           f"seasonId={vuosi}{vuosi + 1}%20and%20gameTypeId=2")
+    ehto = {"cayenneExp": f"seasonId={vuosi}{vuosi + 1} and gameTypeId=2"}
+    jarjestys = dict(ehto, isAggregate="false", isGame="false", start=0, limit=50,
+                     sort='[{"property":"teamId","direction":"ASC"}]')
     try:
         lyhenteet = {t["teamName"]["default"]: t["teamAbbrev"]["default"]
                      for t in hae("/standings/now")["standings"]}
-        req = urllib.request.Request(url, headers={"User-Agent": "nhl-tilastot"})
-        with urllib.request.urlopen(req, timeout=20, context=CTX) as vastaus:
-            rivit = json.load(vastaus)["data"]
-        return [[lyhenteet[t["teamFullName"]], round(100 * t["powerPlayPct"], 1),
-                 round(100 * t["penaltyKillPct"], 1)]
-                for t in rivit if t["teamFullName"] in lyhenteet]
     except Exception as e:
-        print(f"Yli- ja alivoimatilastojen haku epäonnistui ({e})")
+        print(f"Yli- ja alivoima: joukkuelyhenteiden haku epäonnistui ({e})")
         return []
+    for haku in (ehto, jarjestys):
+        url = ("https://api.nhle.com/stats/rest/en/team/summary?"
+               + urllib.parse.urlencode(haku, quote_via=urllib.parse.quote))
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=20, context=CTX) as vastaus:
+                rivit = json.load(vastaus)["data"]
+            tulos = [[lyhenteet[t["teamFullName"]], round(100 * t["powerPlayPct"], 1),
+                      round(100 * t["penaltyKillPct"], 1)]
+                     for t in rivit if t["teamFullName"] in lyhenteet]
+            print(f"Yli- ja alivoima: {len(tulos)} joukkuetta")
+            if tulos:
+                return tulos
+        except urllib.error.HTTPError as e:
+            viesti = e.read().decode("utf-8", "replace")[:300]
+            print(f"Yli- ja alivoimatilastojen haku epäonnistui ({e}): {viesti}")
+        except Exception as e:
+            print(f"Yli- ja alivoimatilastojen haku epäonnistui ({e})")
+    return []
 
 
 def sarjataulukko():
