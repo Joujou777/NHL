@@ -159,13 +159,105 @@ def espn(osoite):
         return json.load(r)
 
 
+def maalit(ottelu):
+    """Ottelun maalintekijät: (nimi, joukkueen id, minuutti). Omat maalit ja rankkarikisa pois."""
+    for d in ottelu.get("details", []):
+        pelaajat = d.get("athletesInvolved")
+        if d.get("scoringPlay") and pelaajat and not d.get("ownGoal") and not d.get("shootout"):
+            yield (pelaajat[0]["displayName"], d.get("team", {}).get("id"),
+                   d.get("clock", {}).get("displayValue", ""))
+
+
+def pistemiehet(ottelu):
+    """Koripallo-ottelun molempien joukkueiden eniten pisteitä tehnyt."""
+    for c in ottelu.get("competitors", []):
+        for ryhma in c.get("leaders", []):
+            if ryhma.get("name") == "points" and ryhma.get("leaders"):
+                paras = ryhma["leaders"][0]
+                yield f"{paras['athlete']['displayName']} {paras['displayValue']} p"
+
+
+def kauden_ottelut(polku):
+    """Kauden päättyneet ottelut aikajärjestyksessä."""
+    vuosi = date.today().year - (date.today().month < 7)
+    vali = f"{vuosi}0701-{date.today():%Y%m%d}"
+    ottelut = espn(f"site/v2/sports/{polku}/scoreboard?dates={vali}&limit=1000")["events"]
+    pelatut = [t for t in ottelut if t["status"]["type"].get("completed")
+               and t.get("season", {}).get("slug") != "preseason"]
+    print(f"  kaudelta {len(pelatut)} pelattua ottelua")
+    return sorted(pelatut, key=lambda t: t["date"])
+
+
+def maaliporssi(ottelut):
+    tehdyt = defaultdict(int)
+    for t in ottelut:
+        o = t["competitions"][0]
+        joukkueet = {c["team"].get("id"): c["team"]["displayName"] for c in o["competitors"]}
+        for nimi, jid, _ in maalit(o):
+            tehdyt[(nimi, joukkueet.get(jid, ""))] += 1
+    return sorted(([n, j, m] for (n, j), m in tehdyt.items()), key=lambda r: -r[2])[:20]
+
+
+def joukkuetilastot(ottelut, koris):
+    pelit = defaultdict(list)  # joukkue -> (tehdyt, päästetyt, kotona)
+    for t in ottelut:
+        c = {x["homeAway"]: x for x in t["competitions"][0]["competitors"]}
+        for oma, toinen in (("home", "away"), ("away", "home")):
+            pelit[c[oma]["team"]["displayName"]].append(
+                (int(c[oma]["score"]), int(c[toinen]["score"]), oma == "home"))
+    merkki = lambda p: "V" if p[0] > p[1] else "H" if p[0] < p[1] else "T"
+
+    def saldo(lista):
+        m = [merkki(p) for p in lista]
+        return "-".join(str(m.count(x)) for x in ("VH" if koris else "VTH"))
+
+    rivit = []
+    for nimi, o in pelit.items():
+        rivi = [nimi, len(o), "".join(map(merkki, o[-5:])),
+                round(sum(p[0] for p in o) / len(o), 1 if koris else 2),
+                round(sum(p[1] for p in o) / len(o), 1 if koris else 2),
+                saldo([p for p in o if p[2]]), saldo([p for p in o if not p[2]])]
+        if not koris:
+            rivi.append(sum(p[1] == 0 for p in o))
+        rivit.append(rivi)
+    return sorted(rivit, key=lambda r: r[3] - r[4], reverse=True)
+
+
+def nba_porssit(ottelut):
+    """Pisteet, levypallot ja syötöt per ottelu pelaajatilastoista."""
+    summat = {}  # (nimi, joukkue) -> [pelit, pisteet, levypallot, syötöt]
+    epaonnistui = 0
+    for t in ottelut:
+        try:
+            tiedot = espn(f"site/v2/sports/basketball/nba/summary?event={t['id']}")
+            for joukkue in tiedot["boxscore"]["players"]:
+                ryhma = joukkue["statistics"][0]
+                paikat = [ryhma["names"].index(x) for x in ("PTS", "REB", "AST")]
+                for a in ryhma["athletes"]:
+                    if a.get("didNotPlay") or not a.get("stats"):
+                        continue
+                    r = summat.setdefault((a["athlete"]["displayName"],
+                                           joukkue["team"]["displayName"]), [0, 0, 0, 0])
+                    r[0] += 1
+                    for k, paikka in enumerate(paikat, 1):
+                        r[k] += int(a["stats"][paikka])
+        except Exception:
+            epaonnistui += 1
+        time.sleep(0.05)
+    print(f"  NBA-pelaajatilastot: {len(summat)} pelaajaa, {epaonnistui} ottelua epäonnistui")
+    vahintaan = max((r[0] for r in summat.values()), default=0) // 2
+    rivit = [[n, j, r[0]] + [round(x / r[0], 1) for x in r[1:]]
+             for (n, j), r in summat.items() if r[0] >= vahintaan]
+    return [sorted(rivit, key=lambda x: x[k], reverse=True)[:20] for k in (3, 4, 5)]
+
+
 def muut_liigat():
     """Tulokset, tulevat ottelut ja sarjataulukot ESPN:n avoimesta rajapinnasta."""
     liigat = []
     vali = "-".join((date.today() + timedelta(days=d)).strftime("%Y%m%d") for d in (-14, 14))
     for nimi, polku in LIIGAT:
         liiga = {"nimi": nimi, "koris": polku.startswith("basketball"),
-                 "tulokset": [], "tulevat": [], "taulukot": []}
+                 "tulokset": [], "tulevat": [], "taulukot": [], "porssi": []}
         try:
             tapahtumat = espn(f"site/v2/sports/{polku}/scoreboard?dates={vali}&limit=300")["events"]
             for t in sorted(tapahtumat, key=lambda t: t["date"]):
@@ -176,6 +268,9 @@ def muut_liigat():
                     c = osapuolet[puoli]
                     peli += [c["team"].get("shortDisplayName") or c["team"]["displayName"],
                              c["team"].get("logo", ""), c.get("score", "")]
+                o = t["competitions"][0]
+                peli.append(list(pistemiehet(o)) if liiga["koris"] else
+                            [f"⚽ {n} {aika}" for n, _, aika in maalit(o)])
                 if tila.get("completed"):
                     liiga["tulokset"].append(peli)
                 elif tila.get("state") in ("pre", "in"):
@@ -184,6 +279,15 @@ def muut_liigat():
             liiga["tulevat"] = liiga["tulevat"][:12]
         except Exception as e:
             print(f"{nimi}: otteluiden haku epäonnistui ({e})")
+        try:
+            kausi = kauden_ottelut(polku)
+            liiga["joukkueet"] = joukkuetilastot(kausi, liiga["koris"])
+            if liiga["koris"]:
+                liiga["pelaajat"] = nba_porssit(kausi)
+            else:
+                liiga["porssi"] = maaliporssi(kausi)
+        except Exception as e:
+            print(f"{nimi}: kauden tilastojen haku epäonnistui ({e})")
         try:
             for lohko in espn(f"v2/sports/{polku}/standings")["children"]:
                 rivit = []
@@ -607,11 +711,20 @@ function nayta(){
 document.addEventListener("click",e=>{const n=e.target.closest("[data-o]"); if(n) location.hash=n.dataset.o;});
 window.onhashchange=nayta; nayta();
 function merkki(u){return u?'<img loading="lazy" alt="" src="'+esc(u).replace(/"/g,"&quot;")+'">':"";}
-const ottelukortti=g=>'<div class="kortti">'+[[g[1],g[2],g[3],+g[3]<+g[6]],[g[4],g[5],g[6],+g[6]<+g[3]]].map(([n,l,p,h])=>'<div class="pelaaja" style="justify-content:space-between"><span>'+merkki(l)+(h?esc(n):"<b>"+esc(n)+"</b>")+'</span><b class="luku">'+esc(p)+"</b></div>").join("")+"<p>"+esc(aika(g[0]))+"</p></div>";
+const ottelukortti=g=>'<div class="kortti">'+[[g[1],g[2],g[3],+g[3]<+g[6]],[g[4],g[5],g[6],+g[6]<+g[3]]].map(([n,l,p,h])=>'<div class="pelaaja" style="justify-content:space-between"><span>'+merkki(l)+(h?esc(n):"<b>"+esc(n)+"</b>")+'</span><b class="luku">'+esc(p)+"</b></div>").join("")+(g[7]||[]).map(x=>'<div style="font-size:14px">'+esc(x)+"</div>").join("")+"<p>"+esc(aika(g[0]))+"</p></div>";
+const tbl=(o,h,rivit)=>'<div><h3>'+o+'</h3><div class="vieri"><table><tr>'+h.map(x=>"<th>"+x+"</th>").join("")+"</tr>"+rivit.map(r=>"<tr>"+r.map(x=>"<td>"+esc(x)+"</td>").join("")+"</tr>").join("")+"</table></div></div>";
+function lisatilastot(l){
+ let h="";
+ if(l.pelaajat) h+='<div class="rinnan">'+["Pistepörssi","Levypallopörssi","Syöttöpörssi"].map((o,i)=>tbl(o,["Pelaaja","Joukkue","O","P","LP","S"],l.pelaajat[i])).join("")+"</div>";
+ if(l.joukkueet&&l.joukkueet.length) h+=tbl("Joukkueiden tilastot (vire: uusin oikealla)",["Joukkue","O","Vire","Tehdyt","Päästetyt","Kotona","Vieraissa",...(l.koris?[]:["Nollapelit"])],l.joukkueet);
+ return h;
+}
 function liigaHtml(l){
  const otsikot=l.koris?["Joukkue","V","H","V-%"]:["Joukkue","O","V","T","H","ME","P"];
  const kortit=(o,lista)=>"<h3>"+o+"</h3>"+(lista.length?'<div class="kortit">'+lista.map(g=>ottelukortti(o=="Tulokset"?g:[g[0],g[1],g[2],"",g[4],g[5],""])).join("")+"</div>":"<p>Ei otteluita lähipäivinä.</p>");
  return "<h2>"+esc(l.nimi)+"</h2>"+kortit("Tulokset",l.tulokset)+kortit("Tulevat ottelut",l.tulevat)
+  +(l.porssi&&l.porssi.length?'<h3>Maalipörssi</h3><div class="vieri"><table><tr><th>Pelaaja</th><th>Joukkue</th><th>Maalit</th></tr>'+l.porssi.map(r=>"<tr><td>"+esc(r[0])+"</td><td>"+esc(r[1])+"</td><td>"+r[2]+"</td></tr>").join("")+"</table></div>":"")
+  +lisatilastot(l)
   +'<div class="rinnan">'+l.taulukot.map(([nimi,rivit])=>"<div><h3>"+esc(nimi)+'</h3><div class="vieri"><table><tr>'+otsikot.map(o=>"<th>"+o+"</th>").join("")+"</tr>"
   +rivit.map(r=>"<tr><td>"+merkki(r[1])+esc(r[0])+"</td>"+r[3].map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")+"</table></div></div>").join("")+"</div>";
 }
