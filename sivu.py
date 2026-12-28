@@ -1,8 +1,6 @@
 import json
 import ssl
 import time
-import urllib.error
-import urllib.parse
 import urllib.request
 from collections import defaultdict
 from datetime import date, timedelta
@@ -83,37 +81,22 @@ def tulevat_ottelut(kokoonpanot, pelipaivat):
     return sorted(ottelut)
 
 
-def erikoistilanteet():
-    """Yli- ja alivoimaprosentit koko runkosarjalta: [joukkue, YV-%, AV-%]."""
-    vuosi = date.today().year - (date.today().month < 9)
-    ehto = {"cayenneExp": f"seasonId={vuosi}{vuosi + 1} and gameTypeId=2"}
-    jarjestys = dict(ehto, isAggregate="false", isGame="false", start=0, limit=50,
-                     sort='[{"property":"teamId","direction":"ASC"}]')
-    try:
-        lyhenteet = {t["teamName"]["default"]: t["teamAbbrev"]["default"]
-                     for t in hae("/standings/now")["standings"]}
-    except Exception as e:
-        print(f"Yli- ja alivoima: joukkuelyhenteiden haku epäonnistui ({e})")
-        return []
-    for haku in (ehto, jarjestys):
-        url = ("https://api.nhle.com/stats/rest/en/team/summary?"
-               + urllib.parse.urlencode(haku, quote_via=urllib.parse.quote))
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=20, context=CTX) as vastaus:
-                rivit = json.load(vastaus)["data"]
-            tulos = [[lyhenteet[t["teamFullName"]], round(100 * t["powerPlayPct"], 1),
-                      round(100 * t["penaltyKillPct"], 1)]
-                     for t in rivit if t["teamFullName"] in lyhenteet]
-            print(f"Yli- ja alivoima: {len(tulos)} joukkuetta")
-            if tulos:
-                return tulos
-        except urllib.error.HTTPError as e:
-            viesti = e.read().decode("utf-8", "replace")[:300]
-            print(f"Yli- ja alivoimatilastojen haku epäonnistui ({e}): {viesti}")
-        except Exception as e:
-            print(f"Yli- ja alivoimatilastojen haku epäonnistui ({e})")
-    return []
+def ylivoimat(ottelu_id):
+    """Ottelun ylivoimat: ((kotimaalit, kotiyritykset), (vierasmaalit, vierasyritykset))."""
+    for t in hae(f"/gamecenter/{ottelu_id}/right-rail").get("teamGameStats", []):
+        if t.get("category") == "powerPlay":
+            return tuple(tuple(map(int, str(t[k]).split("/")))
+                         for k in ("homeValue", "awayValue"))
+    return None
+
+
+def erikoistilanteet(yv, av):
+    """[joukkue, ylivoima-%, alivoima-%] kerätyistä (maalit, yritykset) -summista."""
+    tulos = [[j, round(100 * yv[j][0] / yv[j][1], 1),
+              round(100 - 100 * av[j][0] / av[j][1], 1)]
+             for j in yv if yv[j][1] and av[j][1]]
+    print(f"Yli- ja alivoima: {len(tulos)} joukkuetta")
+    return tulos
 
 
 def sarjataulukko():
@@ -151,6 +134,8 @@ def main():
     loki = defaultdict(list)       # id -> (pvm, vastustaja, laukaukset, maalit, syötöt)
     tulokset = []                  # (pvm, koti, vieras, kotimaalit, vierasmaalit)
     pelipaivat = defaultdict(set)  # joukkue -> päivät, joina on pelattu
+    yv = defaultdict(lambda: [0, 0])  # joukkue -> [ylivoimamaalit, ylivoimat]
+    av = defaultdict(lambda: [0, 0])  # joukkue -> [päästetyt alivoimalla, alivoimat]
     nahdyt, virheet = set(), 0
 
     for i in range(PAIVIA, -1, -1):
@@ -202,6 +187,18 @@ def main():
                         kohti = g.get("shotsAgainst", 0)
                         v["pelit"].append((kohti - paastetyt, kohti))
                 nahdyt.add(peli["id"])
+                try:
+                    erikoiset = ylivoimat(peli["id"])
+                    if erikoiset:
+                        k, v = koti["abbrev"], vieras["abbrev"]
+                        for oma, toinen, (maalit, yritykset) in ((k, v, erikoiset[0]),
+                                                                 (v, k, erikoiset[1])):
+                            yv[oma][0] += maalit
+                            yv[oma][1] += yritykset
+                            av[toinen][0] += maalit
+                            av[toinen][1] += yritykset
+                except Exception as e:
+                    print(f"Ottelun {peli['id']} ylivoimatietojen haku epäonnistui ({e})")
             except Exception as e:
                 print(f"Ottelu {peli['id']} epäonnistui ({e})")
                 virheet += 1
@@ -214,7 +211,7 @@ def main():
     data = {"pvm": date.today().strftime("%d.%m.%Y"), "j": {}, "top": {},
             "mv": [], "tulevat": tulevat_ottelut(kokoonpanot, pelipaivat),
             "k": kokoonpanot, "sarja": sarjataulukko(), "porssi": pisteporssi(joukkueet),
-            "erikois": erikoistilanteet()}
+            "erikois": erikoistilanteet(yv, av)}
     for j, o in joukkueet.items():
         v = o[-10:]
         data["j"][j] = {"v": sum(p[0] > p[1] for p in v), "n": len(v),
@@ -301,7 +298,7 @@ summary{cursor:pointer;font-weight:600;background:var(--kortti);padding:12px;bor
 <section id="s-porssi"><h2>Pistepörssi</h2><div class="vieri"><table id="porssi"></table></div></section>
 <section id="s-sarja"><h2>Sarjataulukko</h2><div id="sarja" class="rinnan"></div></section>
 <section id="s-kv"><div class="rinnan"><div><h2>Parhaat kotijoukkueet</h2><div class="vieri"><table id="koti"></table></div></div><div><h2>Parhaat vierasjoukkueet</h2><div class="vieri"><table id="vieras"></table></div></div></div></section>
-<section id="s-yvav"><h2>Yli- ja alivoima (koko kausi)</h2><div class="vieri"><table id="yvav"></table></div></section>
+<section id="s-yvav"><h2>Yli- ja alivoima (90 päivää)</h2><div class="vieri"><table id="yvav"></table></div></section>
 <section id="s-haku"><h2>Pelaajahaku</h2><input id="haku" type="search" placeholder="Kirjoita sukunimi" aria-label="Pelaajan nimi"><div id="tulos"></div></section>
 <section id="s-kuumat"><p>Viimeiset 5 peliä verrattuna omaan keskiarvoon (väh. 10 peliä).</p><div class="rinnan"><div><h2>Laukaukset</h2><div class="vieri"><table id="kuumalauk"></table></div></div><div><h2>Pisteet</h2><div class="vieri"><table id="kuumapist"></table></div></div></div></section>
 <script>
@@ -343,7 +340,7 @@ function vertaa(){
   +rivi("Voitot (viim. 10)",x.v,y.v)+rivi("Maalit / ottelu",x.tm,y.tm)+rivi("Päästetyt / ottelu",x.pm,y.pm,1)
   +rivi("Laukaukset / ottelu",x.l,y.l)+rivi("Vastustajan laukaukset",x.vl,y.vl,1);
  const e=D.erikois.find(t=>t[0]==a), f=D.erikois.find(t=>t[0]==b);
- if(e&&f) $("vert").innerHTML+=rivi("Ylivoima-% (kausi)",e[1],f[1])+rivi("Alivoima-% (kausi)",e[2],f[2]);
+ if(e&&f) $("vert").innerHTML+=rivi("Ylivoima-% (90 pv)",e[1],f[1])+rivi("Alivoima-% (90 pv)",e[2],f[2]);
  h2h(a,b);
  $("vertlisa").innerHTML=[a,b].map(j=>"<details><summary>"+esc(j)+": "+(D.k[j]?"laukojat, maalivahdit ja kokoonpano":"laukojat ja maalivahdit")+"</summary>"+
   lohko(j+": top 5 laukojat",laukojat(j))+
