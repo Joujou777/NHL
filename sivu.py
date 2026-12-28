@@ -342,8 +342,34 @@ select{width:49%}#ottelu,input{width:100%;margin-bottom:8px}
 .pylvaat i{display:block;background:var(--a);border-radius:5px 5px 0 0}
 summary{cursor:pointer;font-weight:600;background:var(--kortti);padding:12px;border-radius:12px;margin-bottom:8px}
 .rinnan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 20px;align-items:start}
-#top{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:0 16px}
-.rinnan>*,#top>*{min-width:0}
+.rinnan>*{min-width:0}
+body{background:radial-gradient(1200px 500px at 50% -100px,#1857d62e,transparent),var(--bg)}
+h1{position:relative;overflow:hidden;box-shadow:0 12px 30px #05070b40}
+h1::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,#ffffff2e 50%,transparent 60%);transform:translateX(-100%);animation:kiilto 6s 1s infinite}
+h1::before{content:"";position:absolute;bottom:14px;left:-30px;width:26px;height:9px;border-radius:50%;background:#000;box-shadow:0 0 0 1px #ffffff80,-18px 0 14px -2px #5b8cff;animation:kiekko 7s ease-in infinite}
+#paa{position:sticky;top:0;z-index:5;padding:8px;border-radius:99px;background:color-mix(in srgb,var(--kortti) 80%,transparent);backdrop-filter:blur(10px);box-shadow:0 4px 16px #0d1b2a1a}
+nav button{transition:background .2s,color .2s,transform .15s}
+nav button:hover{transform:translateY(-2px);color:var(--teksti)}
+#paa button[aria-pressed=true]{background:linear-gradient(110deg,var(--a),#0b2f80);color:#fff}
+.kortti{position:relative;overflow:hidden;border:0;box-shadow:0 4px 14px #0d1b2a14;transition:transform .2s,box-shadow .2s;animation:nousu .5s both}
+.kortti::before{content:"";position:absolute;inset:0 0 auto;height:6px;background:linear-gradient(90deg,var(--v1,var(--a)) 50%,var(--v2,var(--b)) 50%)}
+.kortti:hover{transform:translateY(-5px);box-shadow:0 14px 30px #0d1b2a2e}
+.kortti:nth-child(2){animation-delay:.07s}.kortti:nth-child(3){animation-delay:.14s}.kortti:nth-child(4){animation-delay:.21s}.kortti:nth-child(5){animation-delay:.28s}.kortti:nth-child(n+6){animation-delay:.35s}
+.tulos img,.kasvo{transition:transform .25s}
+.kortti:hover .tulos img{transform:scale(1.15) rotate(-4deg)}
+.pelaaja:hover .kasvo{transform:scale(1.2)}
+section:not([hidden]){animation:nousu .35s both}
+.vieri{box-shadow:0 4px 14px #0d1b2a10}
+tbody tr{transition:background .15s}tr:hover td{background:#1857d614}
+.mitta u i,td i{animation:kasva .9s cubic-bezier(.2,.8,.2,1) both;transform-origin:left}
+.mitta u:first-of-type i{transform-origin:right}
+.pylvaat i{animation:pysty .7s ease-out both;transform-origin:bottom}
+@keyframes nousu{from{opacity:0;transform:translateY(14px)}}
+@keyframes kasva{from{transform:scaleX(0)}}
+@keyframes pysty{from{transform:scaleY(0)}}
+@keyframes kiilto{0%{transform:translateX(-100%)}30%,100%{transform:translateX(100%)}}
+@keyframes kiekko{0%{left:-30px}35%,100%{left:110%}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <h1><img alt="NHL" src="https://assets.nhle.com/logos/nhl/svg/NHL_light.svg" onerror="this.remove()"><span>Tilastot</span></h1><p id="pvm"></p>
 <nav id="paa"></nav><nav id="ala"></nav>
@@ -358,7 +384,6 @@ summary{cursor:pointer;font-weight:600;background:var(--kortti);padding:12px;bor
 <div id="vertlisa" class="rinnan"></div>
 </section>
 <section id="s-vire"><h2>Vire ja puolustus (10 peliä)</h2><div class="vieri"><table id="joukkueet"></table></div></section>
-<section id="s-laukojat"><h2>Joukkueiden top 5 laukojat</h2><div id="top"></div></section>
 <section id="s-mv"><h2>Maalivahdit (väh. 5 ottelua)</h2><div class="vieri"><table id="vahdit"></table></div></section>
 <section id="s-porssi"><h2>Pistepörssi</h2><div class="vieri"><table id="porssi"></table></div></section>
 <section id="s-sarja"><h2>Sarjataulukko</h2><div id="sarja" class="rinnan"></div></section>
@@ -445,7 +470,6 @@ document.addEventListener("click",e=>{
   piirraOttelut();valitseOttelu();}
 });
 taulu("joukkueet",[["Joukkue","Voitot","PM","Vast. lauk"],...[...nimet].sort((a,b)=>D.j[b].v-D.j[a].v).map(n=>[n,D.j[n].v+"/"+D.j[n].n,D.j[n].pm,D.j[n].vl])]);
-$("top").innerHTML=nimet.map(j=>"<div><h3>"+solu(j)+'</h3><div class="vieri"><table>'+rivitHtml(laukojat(j),2)+"</table></div></div>").join("");
 taulu("vahdit",[["Maalivahti","Joukkue","Ott","V","Torj-%","PM/ott","NP"],...D.mv.filter(m=>m[2]>=5).map(m=>m.slice(0,7))]);
 taulu("porssi",[["Pelaaja","Joukkue","O","M","S","P"],...D.porssi],5);
 const liiga=(otsikko,lista)=>"<div>"+lohko(otsikko,[["Joukkue","O","V","H","JA","P"],...lista.map(t=>[t.j,t.gamesPlayed,t.wins,t.losses,t.otLosses,t.points])])+"</div>";
@@ -487,7 +511,7 @@ const VARIT={ANA:"#f47a38",BOS:"#ffb81c",BUF:"#003087",CGY:"#c8102e",CAR:"#ce112
 const vari=j=>VARIT[j]||"#1857d6";
 const klikattava=id=>D.pel.some(p=>p[8]==id)?' data-pelaaja="'+id+'"':"";
 const tulosLogo=(j,havio)=>havio?logo(j).replace("<img ",'<img class="havio" '):logo(j);
-$("yo").innerHTML=D.yo.pelit.map(g=>'<div class="kortti" style="border-top:6px solid;border-image:linear-gradient(90deg,'+vari(g[0])+" 50%,"+vari(g[1])+' 50%) 1"><div class="tulos luku">'+tulosLogo(g[0],g[2]<g[3])+"<span>"+g[2]+" - "+g[3]+"</span>"+tulosLogo(g[1],g[3]<g[2])+"</div>"+g[4].map(t=>'<div class="pelaaja"'+klikattava(t[0])+">"+kasvo(D.kuva[t[0]])+"<div><b>"+esc(t[1])+"</b><br>"+t[2]+"+"+t[3]+", "+t[4]+" laukausta</div></div>").join("")+"</div>").join("");
+$("yo").innerHTML=D.yo.pelit.map(g=>'<div class="kortti" style="--v1:'+vari(g[0])+";--v2:"+vari(g[1])+'"><div class="tulos luku">'+tulosLogo(g[0],g[2]<g[3])+"<span>"+g[2]+" - "+g[3]+"</span>"+tulosLogo(g[1],g[3]<g[2])+"</div>"+g[4].map(t=>'<div class="pelaaja"'+klikattava(t[0])+">"+kasvo(D.kuva[t[0]])+"<div><b>"+esc(t[1])+"</b><br>"+t[2]+"+"+t[3]+", "+t[4]+" laukausta</div></div>").join("")+"</div>").join("");
 $("suomi").innerHTML=D.suomi.filter(f=>f[3]==D.yo.pvm).map(f=>'<div class="kortti"><div class="pelaaja"'+klikattava(f[0])+">"+kasvo(D.kuva[f[0]])+"<div><h3>"+esc(f[1])+"</h3>"+logo(f[2])+" vs "+esc(f[4])+"</div></div><p>"+esc(f[5])+"</p></div>").join("")||"<p>Ei suomalaisia viime yön peleissä.</p>";
 document.addEventListener("click",e=>{
  const el=e.target.closest("[data-pelaaja]"); if(!el) return;
@@ -498,8 +522,8 @@ document.addEventListener("click",e=>{
 const ajat=D.pel.filter(p=>p[2]>=10).map(p=>[p[0],p[1],p[9],p[10],+(p[10]-p[9]).toFixed(1)]).sort((a,b)=>b[4]-a[4]);
 const aikaotsikko=["Pelaaja","Joukkue","Kausi","Viim. 5","Ero"];
 taulu("aikaylos",[aikaotsikko,...ajat.slice(0,15)]); taulu("aikaalas",[aikaotsikko,...ajat.slice(-15).reverse()]);
-const ryhmat={"Viime yö":["yo"],Ottelut:["ottelut"],Joukkueet:["sarja","kv","vire","yvav"],Pelaajat:["haku","kuumat","peliaika","porssi","laukojat","mv"]};
-const nimike={yo:"Viime yö",peliaika:"Peliaika",ottelut:"Ottelut",sarja:"Sarjataulukko",kv:"Koti ja vieras",vire:"Vire",yvav:"Yli- ja alivoima",haku:"Haku",kuumat:"Kuumat",porssi:"Pistepörssi",laukojat:"Top 5 laukojat",mv:"Maalivahdit"};
+const ryhmat={"Viime yö":["yo"],Ottelut:["ottelut"],Joukkueet:["sarja","kv","vire","yvav"],Pelaajat:["haku","kuumat","peliaika","porssi","mv"]};
+const nimike={yo:"Viime yö",peliaika:"Peliaika",ottelut:"Ottelut",sarja:"Sarjataulukko",kv:"Koti ja vieras",vire:"Vire",yvav:"Yli- ja alivoima",haku:"Haku",kuumat:"Kuumat",porssi:"Pistepörssi",mv:"Maalivahdit"};
 function nappi(k,teksti,valittu){return '<button data-o="'+k+'" aria-pressed="'+valittu+'">'+teksti+"</button>";}
 function nayta(){
  const h=location.hash.slice(1), valittu=nimike[h]?h:"yo";
