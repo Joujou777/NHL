@@ -1,3 +1,6 @@
+import hashlib
+import unicodedata
+import urllib.parse
 """Yhteiset apufunktiot: salattu yhteys ja päättyneiden otteluiden välimuisti."""
 import gzip
 import json
@@ -180,6 +183,41 @@ def nba_porssit(ottelut):
     return karjet, {r[0]: lokit[r[0]][-10:] for k in karjet for r in k}
 
 
+def wikikuva(nimi, laji):
+    """Pelaajan kuva Wikipediasta, vain jos artikkeli selvästi on oikean lajin pelaajasta."""
+    osoite = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "query", "format": "json", "generator": "search", "gsrsearch": f"{nimi} {laji}",
+        "gsrlimit": 3, "prop": "pageimages|description", "pithumbsize": 120})
+
+    def haku():
+        req = urllib.request.Request(osoite, headers={
+            "User-Agent": "DataCorner/1.0 (https://github.com/Joujou777/NHL)"})
+        with urllib.request.urlopen(req, timeout=20, context=CTX) as vastaus:
+            sivut = json.load(vastaus).get("query", {}).get("pages", {}).values()
+        ascii_ = lambda t: unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()
+        for s in sorted(sivut, key=lambda s: s.get("index", 9)):
+            kuvaus = s.get("description", "").lower()
+            if ascii_(nimi.split()[-1]) in ascii_(s["title"]) and laji.split()[-1][:6] in kuvaus:
+                return {"kuva": s.get("thumbnail", {}).get("source", "")}
+        return {"kuva": ""}
+
+    tunnus = "wiki-" + hashlib.md5(f"{nimi}|{laji}".encode()).hexdigest()
+    return talletettu(tunnus, haku, "2000-01-01")["kuva"]
+
+
+def lisaa_kuvat(liiga, laji):
+    loydetyt = 0
+    for rivi in liiga.get("porssi", []):
+        try:
+            kuva = wikikuva(rivi[0], laji)
+            if kuva:
+                liiga["kuvat"][rivi[0]] = kuva
+                loydetyt += 1
+        except Exception as e:
+            print(f"{rivi[0]}: kuvan haku epäonnistui ({e})")
+    print(f"{liiga['nimi']}: {loydetyt} pelaajakuvaa Wikipediasta")
+
+
 def muut_liigat():
     """Tulokset, tulevat ottelut ja sarjataulukot ESPN:n avoimesta rajapinnasta."""
     liigat = []
@@ -200,8 +238,13 @@ def muut_liigat():
                     peli += [c["team"]["displayName"],
                              c["team"].get("logo", ""), c.get("score", "")]
                 o = t["competitions"][0]
-                peli.append(list(pistemiehet(o)) if liiga["koris"] else
-                            [f"⚽ {n} {aika}" for n, _, aika in maalit(o)])
+                puolet = []
+                for puoli in ("home", "away"):
+                    c = osapuolet[puoli]
+                    puolet.append(list(pistemiehet({"competitors": [c]})) if liiga["koris"] else
+                                  [f"{n} {aika}" for n, jid, aika in maalit(o)
+                                   if jid == c["team"].get("id")])
+                peli.append(puolet)
                 if tila.get("completed"):
                     liiga["tulokset"].append(peli)
                 elif tila.get("state") in ("pre", "in"):
@@ -245,9 +288,12 @@ def muut_liigat():
         print(f"{nimi}: {len(liiga['tulokset'])} tulosta, {len(liiga['tulevat'])} tulevaa, "
               f"{sum(len(t[1]) for t in liiga['taulukot'])} joukkuetta")
         liiga["kuvat"] = dict(KUVAT)
+        if not liiga["koris"]:
+            lisaa_kuvat(liiga, "footballer")
         liigat.append(liiga)
     try:
         liigat.append(sm_liiga())
+        lisaa_kuvat(liigat[-1], "ice hockey")
     except Exception as e:
         print(f"Liiga: haku epäonnistui ({e})")
     return liigat
@@ -267,7 +313,7 @@ def sm_liiga():
     for o in ottelut:
         k, v = o["homeTeam"], o["awayTeam"]
         nimet = (k["teamName"], v["teamName"])
-        peli = [o["start"], nimet[0], "", k.get("goals", ""), nimet[1], "", v.get("goals", ""), []]
+        peli = [o["start"], nimet[0], "", k.get("goals", ""), nimet[1], "", v.get("goals", ""), [[], []]]
         if not o.get("ended"):
             liiga["tulevat"].append(peli)
             continue
@@ -283,7 +329,7 @@ def sm_liiga():
                 if p.get("lastName") and "VT0" not in m.get("goalTypes", []):
                     pelaaja = f"{p.get('firstName', '')} {p['lastName']}".strip().title()
                     tehdyt[(pelaaja, nimi)] += 1
-                    peli[7].append(f"🏒 {pelaaja}")
+                    peli[7][0 if oma is k else 1].append(pelaaja)
                     lokit[pelaaja].append([o["start"][:10], vastus, ""])
         liiga["tulokset"].append(peli)
         pelatut.append({"competitions": [{"competitors": [
@@ -645,7 +691,13 @@ const D=__DATA__;
 __SKRIPTI__</script></body></html>
 """
 
-TYYLI = r""":root{color-scheme:dark;--bg:#0b0d10;--kortti:#13161b;--teksti:#e8eaed;--himmea:#8b939f;--viiva:#232830;--a:#3b82f6;--b:#e5484d}
+TYYLI = r""".peli{display:grid;grid-template-columns:1fr auto 1fr;gap:6px 10px;align-items:center;text-align:center}
+.puoli img{display:block;width:40px;height:40px;margin:0 auto 6px}.puoli b{font-weight:600;font-size:14px}.puoli.hav{opacity:.55}
+.lukema{font-size:30px;white-space:nowrap}
+.peli ul{list-style:none;margin:6px 0 0;padding:8px 0 0;border-top:1px solid var(--viiva);align-self:start;font-size:13px;color:var(--himmea)}
+.peli ul:first-of-type{text-align:left}.peli ul:last-of-type{text-align:right}
+.av,.kasvo{width:44px!important;height:44px!important;object-position:top}
+:root{color-scheme:dark;--bg:#0b0d10;--kortti:#13161b;--teksti:#e8eaed;--himmea:#8b939f;--viiva:#232830;--a:#3b82f6;--b:#e5484d}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:1180px;padding:0 16px 48px;background:var(--bg);color:var(--teksti);font:15px/1.45 Barlow,system-ui,sans-serif}
 h1,h2,h3,.luku{font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:700}
@@ -836,10 +888,17 @@ function nayta(){
 document.addEventListener("click",e=>{const n=e.target.closest("[data-o]"); if(n) location.hash=n.dataset.o;});
 window.onhashchange=nayta; nayta();
 function merkki(u){return u?'<img loading="lazy" alt="" src="'+esc(u).replace(/"/g,"&quot;")+'">':"";}
-const ottelukortti=g=>'<div class="kortti">'+[[g[1],g[2],g[3],+g[3]<+g[6]],[g[4],g[5],g[6],+g[6]<+g[3]]].map(([n,l,p,h])=>'<div class="pelaaja" style="justify-content:space-between"><span>'+merkki(l)+(h?esc(n):"<b>"+esc(n)+"</b>")+'</span><b class="luku">'+esc(p)+"</b></div>").join("")+(g[7]||[]).map(x=>'<div style="font-size:14px">'+esc(x)+"</div>").join("")+"<p>"+esc(aika(g[0]))+"</p></div>";
+const ottelukortti=g=>{
+ const nimi=(n,l,havio)=>'<div class="puoli'+(havio?" hav":"")+'">'+merkki(l)+"<b>"+esc(n)+"</b></div>";
+ const tekijat=i=>"<ul>"+((g[7]||[])[i]||[]).map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>";
+ return '<div class="kortti"><p>'+esc(aika(g[0]))+'</p><div class="peli">'+nimi(g[1],g[2],+g[3]<+g[6])
+  +'<div class="luku lukema">'+(g[3]===""?"–":esc(g[3])+" - "+esc(g[6]))+"</div>"+nimi(g[4],g[5],+g[6]<+g[3])
+  +tekijat(0)+"<span></span>"+tekijat(1)+"</div></div>";
+};
 const att=x=>esc(x).replace(/"/g,"&quot;");
 let liigaNyt=null, liigaSivu="tulokset";
-const av=n=>{const u=(liigaNyt.kuvat||{})[n];return '<span class="av">'+esc(n.split(" ").map(o=>o[0]).slice(0,2).join(""))+(u?'<img loading="lazy" alt="" src="'+att(u)+'" onerror="this.remove()">':"")+"</span>";};
+const pieni=u=>u&&u.startsWith("https://a.espncdn.com/i/")?"https://a.espncdn.com/combiner/i?img="+u.slice(u.indexOf("/i/"))+"&w=128&h=93&scale=crop":u;
+const av=n=>{const u=pieni((liigaNyt.kuvat||{})[n]);return '<span class="av">'+esc(n.split(" ").map(o=>o[0]).slice(0,2).join(""))+(u?'<img loading="lazy" alt="" src="'+att(u)+'" onerror="this.remove()">':"")+"</span>";};
 const tlogo=n=>merkki((liigaNyt.logot||{})[n]);
 function tbl(o,h,rivit){
  const solu=(x,i)=>i==0&&h[0]=="Pelaaja"?'<td data-nimi="'+att(x)+'">'+av(x)+esc(x)+"</td>":(h[i]=="Joukkue"?"<td>"+tlogo(x)+esc(x)+"</td>":"<td>"+esc(x)+"</td>");
