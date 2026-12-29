@@ -1,4 +1,6 @@
+import gzip
 import json
+import os
 import ssl
 import time
 import urllib.request
@@ -8,6 +10,7 @@ from datetime import date, timedelta
 API = "https://api-web.nhle.com/v1"
 PAIVIA = 90
 MIN_PELIT = 10
+VALIMUISTI = "valimuisti"    # päättyneiden otteluiden tallennetut tiedot
 SIVUSTO = "DataCorner"   # sivuston nimi, vaihda tähän
 
 try:
@@ -22,6 +25,23 @@ def hae(polku):
     req = urllib.request.Request(API + polku, headers={"User-Agent": "nhl-tilastot"})
     with urllib.request.urlopen(req, timeout=20, context=CTX) as r:
         return json.load(r)
+
+
+def talletettu(nimi, haku, pvm):
+    """Palauttaa tallennetun vastauksen. Alle 2 päivää vanhoja ei tallenneta (korjaukset)."""
+    polku = os.path.join(VALIMUISTI, f"{nimi}.json.gz")
+    try:
+        with gzip.open(polku, "rt", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError, EOFError):
+        pass
+    tiedot = haku()
+    time.sleep(0.1)
+    if pvm < (date.today() - timedelta(days=2)).isoformat():
+        os.makedirs(VALIMUISTI, exist_ok=True)
+        with gzip.open(polku, "wt", encoding="utf-8") as f:
+            json.dump(tiedot, f)
+    return tiedot
 
 
 def sekunnit(aika):
@@ -82,9 +102,11 @@ def tulevat_ottelut(kokoonpanot, pelipaivat):
     return sorted(ottelut)
 
 
-def ylivoimat(ottelu_id):
+def ylivoimat(ottelu_id, pvm):
     """Ottelun ylivoimat: ((kotimaalit, kotiyritykset), (vierasmaalit, vierasyritykset))."""
-    for t in hae(f"/gamecenter/{ottelu_id}/right-rail").get("teamGameStats", []):
+    tilastot = talletettu(f"rail-{ottelu_id}", lambda: {"teamGameStats": hae(
+        f"/gamecenter/{ottelu_id}/right-rail").get("teamGameStats", [])}, pvm)
+    for t in tilastot["teamGameStats"]:
         if t.get("category") == "powerPlay":
             return tuple(tuple(map(int, str(t[k]).split("/")))
                          for k in ("homeValue", "awayValue"))
@@ -238,7 +260,8 @@ def nba_porssit(ottelut):
     epaonnistui = 0
     for t in ottelut:
         try:
-            tiedot = espn(f"site/v2/sports/basketball/nba/summary?event={t['id']}")
+            tiedot = talletettu(f"nba-{t['id']}", lambda: {"boxscore": espn(
+                f"site/v2/sports/basketball/nba/summary?event={t['id']}")["boxscore"]}, t["date"][:10])
             for joukkue in tiedot["boxscore"]["players"]:
                 ryhma = joukkue["statistics"][0]
                 paikat = [ryhma["names"].index(x) for x in ("PTS", "REB", "AST")]
@@ -252,7 +275,6 @@ def nba_porssit(ottelut):
                         r[k] += int(a["stats"][paikka])
         except Exception:
             epaonnistui += 1
-        time.sleep(0.05)
     print(f"  NBA-pelaajatilastot: {len(summat)} pelaajaa, {epaonnistui} ottelua epäonnistui")
     vahintaan = max((r[0] for r in summat.values()), default=0) // 2
     rivit = [[n, j, r[0]] + [round(x / r[0], 1) for x in r[1:]]
@@ -350,7 +372,8 @@ def main():
                     or peli["id"] in nahdyt):
                 continue
             try:
-                box = hae(f"/gamecenter/{peli['id']}/boxscore")
+                box = talletettu(f"box-{peli['id']}",
+                                 lambda: hae(f"/gamecenter/{peli['id']}/boxscore"), pvm)
                 koti, vieras = box["homeTeam"], box["awayTeam"]
                 tulokset.append((pvm, koti["abbrev"], vieras["abbrev"],
                                  koti["score"], vieras["score"]))
@@ -387,7 +410,7 @@ def main():
                         v["loki"].append((pvm, toinen["abbrev"], kohti - paastetyt, kohti, g["toi"]))
                 nahdyt.add(peli["id"])
                 try:
-                    erikoiset = ylivoimat(peli["id"])
+                    erikoiset = ylivoimat(peli["id"], pvm)
                     if erikoiset:
                         k, v = koti["abbrev"], vieras["abbrev"]
                         for oma, toinen, (maalit, yritykset) in ((k, v, erikoiset[0]),
@@ -401,7 +424,6 @@ def main():
             except Exception as e:
                 print(f"Ottelu {peli['id']} epäonnistui ({e})")
                 virheet += 1
-            time.sleep(0.2)
 
     if not nahdyt or virheet > 20:
         raise SystemExit(f"Haku epäonnistui ({virheet} virhettä), vanha sivu säilyy.")
