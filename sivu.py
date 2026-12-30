@@ -280,6 +280,64 @@ def jalkapallolokit(polku, ottelut, porssi):
     return dict(lokit), kuri, {n: j for n, j in psum}
 
 
+TILASTOT = {
+    "possessionPct": "Pallonhallinta %", "totalShots": "Laukaukset", "shotsOnTarget": "Laukaukset kohti",
+    "wonCorners": "Kulmapotkut", "foulsCommitted": "Rikkeet", "offsides": "Paitsiot", "saves": "Torjunnat",
+    "yellowCards": "Keltaiset kortit", "redCards": "Punaiset kortit",
+    "fieldGoalPct": "Heitto-%", "threePointFieldGoalPct": "3 p -%", "freeThrowPct": "Vapaaheitto-%",
+    "totalRebounds": "Levypallot", "assists": "Syötöt", "steals": "Riistot", "blocks": "Torjunnat",
+    "turnovers": "Menetykset", "fouls": "Virheet"}
+
+
+def pelin_tiedot(polku, ottelu_id, pvm):
+    """Yhden ottelun joukkuetilastot ja pelaajat ESPN:n otteluraportista."""
+    def haku():
+        d = espn(f"site/v2/sports/{polku}/summary?event={ottelu_id}")
+        return {"boxscore": d.get("boxscore", {}), "rosters": d.get("rosters", []),
+                "header": d.get("header", {})}
+    d = talletettu(f"peli-{ottelu_id}", haku, pvm)
+    puolet = {c["id"]: c["homeAway"] for c in d["header"]["competitions"][0]["competitors"]}
+    joukkueet = d["boxscore"].get("teams", [])
+    arvot = {puolet.get(t["team"]["id"], ""): {x["name"]: x.get("displayValue", "") for x in t.get("statistics", [])}
+             for t in joukkueet}
+    koti, vieras = arvot.get("home", {}), arvot.get("away", {})
+    tiedot = {"j": [[n, koti[k], vieras.get(k, "")] for k, n in TILASTOT.items() if k in koti], "t": []}
+    for ryhma in d["boxscore"].get("players", []):
+        t = ryhma["statistics"][0]
+        paikat = [t["names"].index(k) for k in ("MIN", "PTS", "REB", "AST") if k in t["names"]]
+        rivit = [[a["athlete"]["displayName"]] + [a["stats"][i] for i in paikat]
+                 for a in t["athletes"] if a.get("stats") and not a.get("didNotPlay")]
+        tiedot["t"].append([ryhma["team"]["displayName"], ["Pelaaja", "Min", "P", "LP", "S"], rivit])
+    for ryhma in d["rosters"]:
+        rivit = []
+        for x in ryhma.get("roster", []):
+            if x.get("starter") or x.get("subbedIn"):
+                a = {k.get("name"): int(k.get("value", 0)) for k in x.get("stats", [])}
+                rivit.append([x["athlete"]["displayName"], "avaus" if x.get("starter") else "vaihto"]
+                             + [a.get(k, 0) for k in ("totalGoals", "goalAssists", "totalShots", "yellowCards")])
+        if rivit:
+            tiedot["t"].append([ryhma["team"]["displayName"],
+                                ["Pelaaja", "Rooli", "Maalit", "Syötöt", "Lauk.", "Kelt."], rivit])
+    return tiedot
+
+
+def espn_rosterit(polku, idt):
+    """Joukkueiden kokoonpanot. Tallennetaan viikoksi kerrallaan."""
+    viikko, rosterit, virheet = "{}-{}".format(*date.today().isocalendar()[:2]), {}, 0
+    for nimi, tid in idt.items():
+        try:
+            d = talletettu(f"roster-{polku.replace('/', '-')}-{tid}-{viikko}", lambda: {"a": espn(
+                f"site/v2/sports/{polku}/teams/{tid}/roster").get("athletes", [])}, "2000-01-01")
+            lista = [p for x in d["a"] for p in x.get("items", [x])]
+            rosterit[nimi] = [[p.get("jersey", ""), p.get("displayName", ""),
+                               (p.get("position") or {}).get("abbreviation", ""), p.get("age", "-")]
+                              for p in lista]
+        except Exception:
+            virheet += 1
+    print(f"  kokoonpanot: {len(rosterit)} joukkuetta, {virheet} epäonnistui")
+    return rosterit
+
+
 def muut_liigat():
     """Tulokset, tulevat ottelut ja sarjataulukot ESPN:n avoimesta rajapinnasta."""
     liigat = []
@@ -288,6 +346,7 @@ def muut_liigat():
         KUVAT.clear()
         liiga = {"nimi": nimi, "koris": polku.startswith("basketball"),
                  "tulokset": [], "tulevat": [], "taulukot": [], "porssi": []}
+        tunnukset = {}
         try:
             tapahtumat = [t for t in kuukaudet(polku, alku, loppu)
                           if f"{alku}" <= t["date"][:10] <= f"{loppu}"]
@@ -307,20 +366,37 @@ def muut_liigat():
                                   [f"{n} {aika}" for n, jid, aika in maalit(o)
                                    if jid == c["team"].get("id")])
                 peli.append(puolet)
+                tunnukset[id(peli)] = t["id"]
+                kentta = o.get("venue", {}).get("fullName")
+                if kentta:
+                    liiga.setdefault("paikat", {})[peli[0] + "|" + peli[1]] = kentta
                 if tila.get("completed"):
                     liiga["tulokset"].append(peli)
                 elif tila.get("state") in ("pre", "in"):
                     liiga["tulevat"].append(peli)
             liiga["tulokset"] = liiga["tulokset"][::-1][:12]
             liiga["tulevat"] = liiga["tulevat"][:12]
+            for peli in liiga["tulokset"]:
+                try:
+                    peli.append(pelin_tiedot(polku, tunnukset[id(peli)], peli[0][:10]))
+                except Exception as e:
+                    print(f"{nimi}: ottelun tilastojen haku epäonnistui ({e})")
         except Exception as e:
             print(f"{nimi}: otteluiden haku epäonnistui ({e})")
         liiga["logo"], liiga["logot"] = liigan_logo(polku), {}
+        liiga["kentat"] = {}
         try:
             kausi = kauden_ottelut(polku)
             for t in kausi:
+                paikka = t["competitions"][0].get("venue", {})
                 for c in t["competitions"][0]["competitors"]:
+                    if c.get("homeAway") == "home" and paikka.get("fullName"):
+                        liiga["kentat"][c["team"]["displayName"]] = ", ".join(
+                            x for x in (paikka["fullName"], paikka.get("address", {}).get("city")) if x)
                     liiga["logot"][c["team"]["displayName"]] = c["team"].get("logo", "")
+            liiga["rosterit"] = espn_rosterit(polku, {
+                c["team"]["displayName"]: c["team"]["id"] for t in kausi
+                for c in t["competitions"][0]["competitors"] if c["team"].get("id")})
             liiga["joukkueet"] = joukkuetilastot(kausi, liiga["koris"])
             if liiga["koris"]:
                 liiga["pelaajat"], liiga["lokit"], liiga["kuri"], liiga["pj"] = nba_porssit(kausi)
@@ -356,7 +432,6 @@ def muut_liigat():
         liigat.append(liiga)
     try:
         liigat.append(sm_liiga())
-        lisaa_kuvat(liigat[-1], "ice hockey")
     except Exception as e:
         print(f"Liiga: haku epäonnistui ({e})")
     return liigat
@@ -376,6 +451,10 @@ def sm_liiga():
     for o in ottelut:
         k, v = o["homeTeam"], o["awayTeam"]
         nimet = (k["teamName"], v["teamName"])
+        halli = (o.get("iceRink") or {}).get("name")
+        if halli:
+            liiga.setdefault("paikat", {})[o["start"] + "|" + nimet[0]] = halli
+            liiga.setdefault("kentat", {})[nimet[0]] = halli
         peli = [o["start"], nimet[0], "", k.get("goals", ""), nimet[1], "", v.get("goals", ""), [[], []]]
         if not o.get("ended"):
             liiga["tulevat"].append(peli)
@@ -394,6 +473,17 @@ def sm_liiga():
                     tehdyt[(pelaaja, nimi)] += 1
                     peli[7][0 if oma is k else 1].append(pelaaja)
                     lokit[pelaaja].append([o["start"][:10], vastus, ""])
+        maalit_ = []
+        for puoli, t in ((nimet[0], k), (nimet[1], v)):
+            for m in t.get("goalEvents", []):
+                pl = m.get("scorerPlayer") or {}
+                if pl.get("lastName"):
+                    aika_ = int(m.get("gameTime", 0))
+                    maalit_.append([aika_, f"{aika_ // 60}:{aika_ % 60:02d}", puoli,
+                                    f"{pl.get('firstName', '')} {pl['lastName']}".title()])
+        yleiso = [["Yleisö", o["spectators"], ""]] if o.get("spectators") else []
+        peli.append({"j": [["Maalit", k.get("goals", 0), v.get("goals", 0)]] + yleiso,
+                     "t": [["Maalit", ["Aika", "Joukkue", "Tekijä"], [x[1:] for x in sorted(maalit_)]]]})
         liiga["tulokset"].append(peli)
         pelatut.append({"jatko": jatko, "competitions": [{"competitors": [
             {"homeAway": puoli, "score": t["goals"], "team": {"displayName": t["teamName"]}}
@@ -423,16 +513,6 @@ def sm_liiga():
             logo = logot.get("darkBg") or logot.get("lightBg")
             if logo:
                 liiga["logot"][t["teamName"]] = logo
-    try:
-        osoite = f"https://liiga.fi/api/v2/players/info?tournament=runkosarja&season={kausi}"
-        with urllib.request.urlopen(urllib.request.Request(osoite, headers={"User-Agent": "Mozilla/5.0"}),
-                                    timeout=30, context=CTX) as vastaus:
-            for p in json.load(vastaus):
-                nimi = f"{p.get('firstName', '')} {p.get('lastName', '')}".strip().title()
-                if nimi in liiga["lokit"] and p.get("pictureUrl"):
-                    liiga["kuvat"][nimi] = p["pictureUrl"]
-    except Exception as e:
-        print(f"Liiga: pelaajakuvien haku epäonnistui ({e})")
     print(f"Liiga: {len(liiga['logot'])} logoa, {len(liiga['kuvat'])} pelaajakuvaa")
     print(f"Liiga: {len(pelatut)} pelattua ottelua, {len(taulu)} joukkuetta")
     return liiga
@@ -477,6 +557,32 @@ def laukaukset_ottelusta(ottelu_id, pvm):
     return talletettu(f"pbp-{ottelu_id}", haku, pvm)["l"]
 
 
+def nhl_raportti(koti, ottelu_id, pelaajat_, vieras):
+    nimet = {"sog": "Laukaukset", "faceoffWinningPctg": "Aloitus-%", "powerPlay": "Ylivoimat",
+             "pim": "Jäähyminuutit", "hits": "Taklaukset", "blockedShots": "Blokit",
+             "giveaways": "Menetykset", "takeaways": "Riistot"}
+    tiedot = {"j": [], "t": []}
+    try:
+        for t in hae(f"/gamecenter/{ottelu_id}/right-rail").get("teamGameStats", []):
+            a, b = t.get("homeValue", ""), t.get("awayValue", "")
+            if t.get("category") == "faceoffWinningPctg":
+                a, b = round(100 * float(a), 1), round(100 * float(b), 1)
+            if t.get("category") in nimet:
+                tiedot["j"].append([nimet[t["category"]], a, b])
+    except Exception as e:
+        print(f"Ottelun {ottelu_id} joukkuetilastojen haku epäonnistui ({e})")
+    for puoli, joukkue in (("homeTeam", koti), ("awayTeam", vieras)):
+        d = pelaajat_[puoli]
+        rivit = [[p["name"]["default"], p.get("goals", 0), p.get("assists", 0), p.get("sog", 0),
+                  p.get("plusMinus", 0), p.get("toi", "")] for p in d["forwards"] + d["defense"]]
+        rivit.sort(key=lambda x: (x[1] + x[2], x[1], x[3]), reverse=True)
+        tiedot["t"].append([joukkue, ["Pelaaja", "M", "S", "Lauk.", "+/-", "Peliaika"], rivit])
+        tiedot["t"].append([joukkue + ": maalivahdit", ["Maalivahti", "Torjunnat", "Peliaika"],
+                            [[g["name"]["default"], f"{g.get('saves', 0)}/{g.get('shotsAgainst', 0)}", g.get("toi", "")]
+                             for g in d.get("goalies", []) if g.get("toi", "00:00") != "00:00"]])
+    return tiedot
+
+
 def sekunnit(aika):
     m, s = aika.split(":")
     return int(m) * 60 + int(s)
@@ -497,7 +603,7 @@ def kokoonpano(tiedot):
             "mv": [nimi(g) + (" (aloitti)" if g.get("starter") else "") for g in vahdit]}
 
 
-def tulevat_ottelut(kokoonpanot, pelipaivat):
+def tulevat_ottelut(kokoonpanot, pelipaivat, paikat):
     """Tulevat ja käynnissä olevat ottelut. Käynnissä olevista haetaan viralliset kokoonpanot."""
     ottelut = []
     try:
@@ -520,6 +626,8 @@ def tulevat_ottelut(kokoonpanot, pelipaivat):
                 continue
             koti, vieras = peli["homeTeam"]["abbrev"], peli["awayTeam"]["abbrev"]
             kaynnissa = tila in ("LIVE", "CRIT")
+            if peli.get("venue", {}).get("default"):
+                paikat[f"{peli['startTimeUTC']}|{koti}"] = peli["venue"]["default"]
             ottelut.append([peli["startTimeUTC"], koti, vieras, kaynnissa,
                             edellinen in pelipaivat[koti], edellinen in pelipaivat[vieras]])
             if not kaynnissa:
@@ -565,6 +673,8 @@ def pelaajatiedot(joukkueet):
                 etu, suku = p["firstName"]["default"], p["lastName"]["default"]
                 kuva = p.get("headshot", "")
                 kuvat[p["id"]] = kuva
+                ROSTERIT.setdefault(j, []).append([p.get("sweaterNumber", ""), f"{etu} {suku}",
+                                                   p.get("positionCode", ""), ika(p.get("birthDate"))])
                 perus[p["id"]] = [p.get("birthDate", ""), p.get("heightInCentimeters", ""),
                                   p.get("weightInKilograms", ""), p.get("positionCode", "")]
                 for nimi in (f"{etu} {suku}", f"{etu[0]}. {suku}"):
@@ -576,6 +686,16 @@ def pelaajatiedot(joukkueet):
             print(f"{j}: pelaajatietojen haku epäonnistui ({e})")
         time.sleep(0.2)
     return kuvat, nimikuvat, suomalaiset, perus
+
+
+ROSTERIT = {}  # NHL-joukkue -> [numero, nimi, pelipaikka, ikä]
+
+
+def ika(syntynyt):
+    if not syntynyt:
+        return "-"
+    s, t = date.fromisoformat(syntynyt), date.today()
+    return t.year - s.year - ((t.month, t.day) < (s.month, s.day))
 
 
 def sarjataulukko():
@@ -616,6 +736,8 @@ def main():
     yv = defaultdict(lambda: [0, 0])  # joukkue -> [ylivoimamaalit, ylivoimat]
     av = defaultdict(lambda: [0, 0])  # joukkue -> [päästetyt alivoimalla, alivoimat]
     nahdyt, virheet = set(), 0
+    kentat, paikat = {}, {}        # kotihallit ja ottelukohtaiset pelipaikat
+    raportit = {}                  # (pvm, koti) -> (ottelun id, pelaajatilastot)
     jaahyt = defaultdict(int)      # joukkueen jäähyminuutit
     jatkot = []                    # jatkoajalla tai voittolaukauksilla ratkenneet: "pvm|koti"
     lisa = defaultdict(lambda: [0] * 9)  # +/-, jäähyt, taklaukset, blokit, riistot, menetykset, vaihdot, aloitus-%, pelit joissa aloituksia
@@ -683,6 +805,10 @@ def main():
                         v["pelit"].append((kohti - paastetyt, kohti))
                         v["loki"].append((pvm, toinen["abbrev"], kohti - paastetyt, kohti, g["toi"]))
                 nahdyt.add(peli["id"])
+                if peli.get("venue", {}).get("default"):
+                    kentat[koti["abbrev"]] = paikat[f"{pvm}|{koti['abbrev']}"] = peli["venue"]["default"]
+                raportit[(pvm, koti["abbrev"])] = (peli["id"], box["playerByGameStats"],
+                                                   vieras["abbrev"])
                 if peli.get("gameOutcome", {}).get("lastPeriodType") in ("OT", "SO"):
                     jatkot.append(f"{pvm}|{koti['abbrev']}")
                 try:
@@ -711,7 +837,7 @@ def main():
 
     ka = lambda o, k: round(sum(p[k] for p in o) / len(o), 2)
     data = {"pvm": date.today().strftime("%d.%m.%Y"), "j": {}, "top": {},
-            "mv": [], "tulevat": tulevat_ottelut(kokoonpanot, pelipaivat),
+            "mv": [], "tulevat": tulevat_ottelut(kokoonpanot, pelipaivat, paikat),
             "k": kokoonpanot, "sarja": sarjataulukko(), "porssi": pisteporssi(joukkueet),
             "erikois": erikoistilanteet(yv, av)}
     for j, o in joukkueet.items():
@@ -739,6 +865,8 @@ def main():
             pid, minuutit(pelit), minuutit(viisi)])
     data["tulokset"] = tulokset
     data["jatkot"] = jatkot
+    data["rosterit"] = ROSTERIT
+    data["kentat"], data["paikat"] = kentat, paikat
     data["jaahyt"] = sorted([[j, len(o), round(jaahyt[j] / len(o), 1)] for j, o in joukkueet.items()],
                             key=lambda x: -x[2])
     kuvat, data["kuvat"], suomalaiset, data["perus"] = pelaajatiedot(joukkueet)
@@ -756,7 +884,7 @@ def main():
                   for pid, o in loki.items() for x in o
                   if x[0] == pvm and pelaajat[pid][1] in (koti, vieras) and x[1] in (koti, vieras)]
         tahdet.sort(key=lambda t: (t[2] + t[3], t[2], t[4]), reverse=True)
-        data["yo"]["pelit"].append([koti, vieras, kg, vg, tahdet[:3]])
+        data["yo"]["pelit"].append([koti, vieras, kg, vg, tahdet[:3], nhl_raportti(koti, *raportit[(pvm, koti)])])
     data["suomi"] = []
     for pid, (nimi, j) in suomalaiset.items():
         if pid in loki and loki[pid]:
@@ -781,11 +909,12 @@ POHJA = r"""<!doctype html><html lang="fi"><head><meta charset="utf-8">
 <h1>__NIMI__</h1>
 <div class="liigat" id="liigat"></div>
 <div class="banneri" id="banneri"></div>
+<div id="seura"></div>
 <div id="muu" hidden></div>
 <div id="nhl">
 <p id="pvm"></p>
 <nav id="paa"></nav><nav id="ala"></nav>
-<section id="s-yo"><h2 id="yootsikko"></h2><div id="yo" class="kortit"></div><h2>Suomalaiset</h2><div id="suomi" class="kortit"></div></section>
+<section id="s-yo"><h2 id="yootsikko"></h2><div id="yoavattu"></div><div id="yo" class="kortit"></div><h2>Suomalaiset</h2><div id="suomi" class="kortit"></div></section>
 <section id="s-peliaika"><p>Keskimääräinen jääaika minuutteina: viimeiset 5 peliä verrattuna kauteen (väh. 10 peliä).</p><div class="rinnan"><div><h2>Rooli kasvaa</h2><div class="vieri"><table id="aikaylos"></table></div></div><div><h2>Rooli pienenee</h2><div class="vieri"><table id="aikaalas"></table></div></div></div></section>
 <section id="s-ottelut">
 <h2>Tulevat ottelut</h2><details><summary>Omat suosikkijoukkueet</summary><div id="suosikit"></div></details>
@@ -803,14 +932,17 @@ POHJA = r"""<!doctype html><html lang="fi"><head><meta charset="utf-8">
 <section id="s-yvav"><h2>Yli- ja alivoima (90 päivää)</h2><div class="vieri"><table id="yvav"></table></div></section>
 <section id="s-jaahyt"><h2>Jäähyt (90 päivää)</h2><div class="rinnan"><div><h3>Joukkueet</h3><div class="vieri"><table id="jjaahyt"></table></div></div><div><h3>Pelaajat</h3><div class="vieri"><table id="pjaahyt"></table></div></div></div></section>
 <section id="s-haku"><h2>Pelaajahaku</h2><input id="haku" type="search" placeholder="Kirjoita sukunimi" aria-label="Pelaajan nimi"><div id="tulos"></div></section>
-<section id="s-kuumat"><p>Viimeiset 5 peliä verrattuna omaan keskiarvoon (väh. 10 peliä).</p><div class="rinnan"><div><h2>Laukaukset</h2><div class="vieri"><table id="kuumalauk"></table></div></div><div><h2>Pisteet</h2><div class="vieri"><table id="kuumapist"></table></div></div></div></section>
+<section id="s-kuumat"><p>Pelaajat, jotka ovat viime aikoina ylittäneet oman tasonsa. Viim. 5 = keskiarvo viidessä viime pelissä, Ka = keskiarvo 90 päivän ajalta, Ero = näiden erotus. Mukana vähintään 10 peliä pelanneet.</p><div class="rinnan"><div><h2>Laukaukset</h2><div class="vieri"><table id="kuumalauk"></table></div></div><div><h2>Pisteet</h2><div class="vieri"><table id="kuumapist"></table></div></div></div></section>
 </div>
 <script>
 const D=__DATA__;
 __SKRIPTI__</script></body></html>
 """
 
-TYYLI = r""".merkki{width:30px;height:30px;border-radius:4px;background:#fff;color:#0b0d10;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+TYYLI = r""".sulje-seura{cursor:pointer}td[data-joukkue],#nhl td{cursor:pointer}
+.avattava{cursor:pointer}.sulje-peli{float:right;background:none;border:1px solid var(--viiva);border-radius:6px;padding:8px 14px}
+.raportti{margin-bottom:24px}
+.merkki{width:30px;height:30px;border-radius:4px;background:#fff;color:#0b0d10;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
 .sulje{background:none;border:1px solid var(--viiva);border-radius:6px;padding:8px 14px;margin-bottom:16px}
 .vire .j{background:#f59e0b;color:#0b0d10;box-shadow:inset 0 -5px 0 #16a34a}.vire .jh{box-shadow:inset 0 -5px 0 #dc2626}td .vire{margin:0;justify-content:flex-end}
 .selite{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12px;color:var(--himmea);margin:0 0 12px}.selite .vire{margin:0}
@@ -898,12 +1030,16 @@ body[data-laji=futis]{--kentta:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%
 th{background:#181c23}h3{border-left:3px solid var(--vari,var(--a));padding-left:8px}
 .liigat button[aria-pressed=true],nav button[aria-pressed=true],.valilehdet button[aria-pressed=true]{border-color:var(--vari,var(--a))}
 @media(max-width:600px){.banneri{padding:16px}.banneri h2{font-size:26px}.banneri img{width:48px;height:48px}}
+nav,.valilehdet{flex-wrap:wrap;overflow:visible}
+.pelaaja h3{border:0;padding:0;margin:0;color:var(--teksti);text-transform:none;letter-spacing:0;font-size:17px}
+.tulos img.havio{opacity:.45}
+@media(max-width:600px){nav,.valilehdet{position:static}}
 """
 
 SKRIPTI = r"""const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const kasvo=u=>u?'<img class="kasvo" loading="lazy" alt="" src="'+esc(u).replace(/"/g,"&quot;")+'">':"";
-const logo=j=>'<img loading="lazy" alt="'+esc(j)+'" src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(j)+'_light.svg">';
+const logo=j=>'<img loading="lazy" alt="'+esc(j)+'" src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(j)+'_dark.svg">';
 function ruudut(vire){
  return [...vire].map(m=>{
   const jatko=m=="v"||m=="h", M=m.toUpperCase();
@@ -916,6 +1052,52 @@ function selite(sarja){
  return '<div class="selite">'+osa("V","voitto")+osa("H","tappio")+(jalka?osa("T","tasapeli"):osa("v","jatkoaikavoitto")+osa("h","jatkoaikatappio"))+"<span>Uusin oikealla</span></div>";
 }
 document.addEventListener("click",e=>{if(e.target.closest(".sulje")) document.getElementById("lpelaaja").innerHTML="";});
+function peliNakyma(koti,vieras,tulos,t){
+ const rivi=([n,a,b])=>{const p=parseFloat(a)||0,q=parseFloat(b)||0,m=Math.max(p,q)||1;
+  return '<div class="mitta"><span>'+esc(n)+"</span><b"+(p>q?' class="paras"':"")+">"+esc(a)+'</b><u><i style="width:'+100*p/m+'%"></i></u><u><i style="width:'+100*q/m+'%"></i></u><b'+(q>p?' class="paras"':"")+">"+esc(b)+"</b></div>";};
+ const taulukko=([o,h,r])=>"<div><h3>"+esc(o)+'</h3><div class="vieri"><table><tr>'+h.map(x=>"<th>"+x+"</th>").join("")+"</tr>"+r.map(x=>"<tr>"+x.map(c=>"<td>"+esc(c)+"</td>").join("")+"</tr>").join("")+"</table></div></div>";
+ return '<div class="raportti"><button class="sulje-peli">Sulje ottelu</button><h2>'+esc(koti)+" "+esc(tulos)+" "+esc(vieras)+"</h2>"
+  +(t.j.length?'<div class="vertailu">'+t.j.map(rivi).join("")+"</div>":"")+'<div class="rinnan">'+t.t.map(taulukko).join("")+"</div></div>";
+}
+let liigaTulos="";
+document.addEventListener("click",e=>{
+ const k=e.target.closest("[data-tulos]"), n=e.target.closest("[data-nhlpeli]");
+ if(e.target.closest(".sulje-peli")){liigaTulos=""; document.getElementById("yoavattu").innerHTML=""; naytaLiiga(); return;}
+ if(k){liigaTulos=k.dataset.tulos; naytaLiiga(); window.scrollTo(0,0);}
+ if(n){const g=D.yo.pelit[n.dataset.nhlpeli]; document.getElementById("yoavattu").innerHTML=peliNakyma(g[0],g[1],g[2]+" - "+g[3],g[5]); document.getElementById("yoavattu").scrollIntoView({behavior:"smooth"});}
+});
+const tietotaulu=(o,h,r)=>r.length?"<div><h3>"+o+'</h3><div class="vieri"><table><tr>'+h.map(x=>"<th>"+x+"</th>").join("")+"</tr>"+r.map(x=>"<tr>"+x.map(c=>"<td>"+esc(c)+"</td>").join("")+"</tr>").join("")+"</table></div></div>":"";
+function avaaSeura(nimi,logo,kentta,laatta,taulut){
+ const k=document.getElementById("seura");
+ k.innerHTML='<div class="raportti"><button class="sulje-peli sulje-seura">Sulje</button><div class="pelaaja">'+(logo?'<img alt="" style="width:64px;height:64px" src="'+esc(logo).replace(/"/g,"&quot;")+'">':"")+"<div><h2>"+esc(nimi)+"</h2><p>"+(kentta?"Kotikenttä: "+esc(kentta):"")+"</p></div></div>"+laatat(laatta)+'<div class="rinnan">'+taulut+"</div></div>";
+ k.scrollIntoView({behavior:"smooth"});
+}
+const kokoonpanoTaulu=r=>tietotaulu("Kokoonpano, kausi 2026–27",["Nro","Pelaaja","Paikka","Ikä"],[...(r||[])].sort((a,b)=>(+a[0]||999)-(+b[0]||999)));
+function nhlSeura(j){
+ const t=D.sarja.find(x=>x.j==j)||{}, v=D.j[j], e=D.erikois.find(x=>x[0]==j)||[], p=D.jaahyt.find(x=>x[0]==j)||[];
+ avaaSeura(j,"https://assets.nhle.com/logos/nhl/svg/"+j+"_dark.svg",D.kentat[j],
+  [["Pisteet",t.points],["V-H-JA",t.wins+"-"+t.losses+"-"+t.otLosses],["Koti",t.homeWins+"-"+t.homeLosses+"-"+t.homeOtLosses],["Vieras",t.roadWins+"-"+t.roadLosses+"-"+t.roadOtLosses],["Maalit / ott (10)",v.tm],["Päästetyt / ott",v.pm],["Laukaukset / ott",v.l],["Ylivoima-%",e[1]??"-"],["Alivoima-%",e[2]??"-"],["Jäähymin. / ott",p[2]??"-"]],
+  kokoonpanoTaulu(D.rosterit[j])+tietotaulu("Viime ottelut",["Päivä","Koti","Tulos","Vieras"],D.tulokset.filter(x=>x[1]==j||x[2]==j).slice(-10).reverse().map(x=>[x[0].split("-").reverse().join("."),x[1],x[3]+"-"+x[4],x[2]]))
+  +tietotaulu("Pelaajat",["Pelaaja","Ottelut","Lauk / ott","Pisteet / ott"],D.pel.filter(x=>x[1]==j).sort((a,b)=>b[4]-a[4]).map(x=>[x[0],x[2],x[3],x[4]]))
+  +tietotaulu("Maalivahdit",["Maalivahti","Ottelut","Torj-%","PM / 60"],D.mv.filter(x=>x[1]==j).map(x=>[x[0],x[2],x[4],x[5]])));
+}
+function liigaSeura(l,n){
+ const x=(l.joukkueet||[]).find(r=>r[0]==n)||[], k=((l.kuri||{}).j||[]).find(r=>r[0]==n);
+ const pelaajat=Object.entries(l.pj||{}).filter(([m,j])=>j==n).map(([m])=>[m,((l.lokit||{})[m]||[]).length]);
+ const pelit=lista=>lista.filter(g=>g[1]==n||g[4]==n).map(g=>[aika(g[0]),g[1],g[3]===""||!lista.tulos?"–":g[3]+"-"+g[6],g[4]]);
+ const tulokset=l.tulokset.slice(); tulokset.tulos=true;
+ avaaSeura(n,(l.logot||{})[n],(l.kentat||{})[n],
+  [["Ottelut",x[1]??"-"],["Tehdyt / ott",x[3]??"-"],["Päästetyt / ott",x[4]??"-"],["Kotisaldo",x[5]??"-"],["Vierassaldo",x[6]??"-"],...(x[7]!==undefined?[["Nollapelit",x[7]]]:[]),...(k?[[l.koris?"Virheet / ott":l.kiekko?"Jäähymin. / ott":"Kortit / ott",k[k.length-1]]]:[])],
+  kokoonpanoTaulu((l.rosterit||{})[n])+tietotaulu("Viime ottelut",["Aika","Koti","Tulos","Vieras"],pelit(tulokset))+tietotaulu("Tulevat ottelut",["Aika","Koti","","Vieras"],pelit(l.tulevat))
+  +tietotaulu("Pelatut ottelut",["Pelaaja","Ottelut"],pelaajat.sort((a,b)=>b[1]-a[1])));
+}
+document.addEventListener("click",e=>{
+ if(e.target.closest(".sulje-seura")){document.getElementById("seura").innerHTML="";return;}
+ const l=e.target.closest("[data-joukkue]");
+ if(l&&valittuLiiga){liigaSeura(D.liigat[valittuLiiga-1],l.dataset.joukkue);return;}
+ const td=e.target.closest("#nhl td");
+ if(td&&D.j[td.textContent.trim()]) nhlSeura(td.textContent.trim());
+});
 function vsKortti(koti,vieras,keski){
  const puoli=(t,oikea)=>'<div class="vs-puoli'+(oikea?" oikea":"")+'"><div class="vs-logo">'+(t.logo?'<img alt="" loading="lazy" src="'+esc(t.logo).replace(/"/g,"&quot;")+'">':"")+(t.sija?"<span>"+t.sija+".</span>":"")+'</div><div><b>'+esc(t.nimi)+'</b><div class="vire">'
   +ruudut(t.vire)+"</div></div></div>";
@@ -927,7 +1109,7 @@ function nhlJoukkue(j){
  return {nimi:j,logo:"https://assets.nhle.com/logos/nhl/svg/"+encodeURIComponent(j)+"_light.svg",sija:sija,
   vire:pelit.map(t=>{const m=(t[1]==j?t[3]>t[4]:t[4]>t[3])?"V":"H";return D.jatkot.includes(t[0]+"|"+t[1])?m.toLowerCase():m;}).join("")};
 }
-const solu=c=>D.kuvat[c]?kasvo(D.kuvat[c])+esc(c):D.j[c]?'<img alt="" src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(c)+'_light.svg">'+esc(c):esc(c===null?"-":c);
+const solu=c=>D.kuvat[c]?kasvo(D.kuvat[c])+esc(c):D.j[c]?'<img alt="" src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(c)+'_dark.svg">'+esc(c):esc(c===null?"-":c);
 const rivitHtml=(rivit,s)=>{
  const max=s===undefined?0:Math.max(...rivit.slice(1).map(r=>+r[s]||0));
  return rivit.map((r,i)=>"<tr>"+r.map((c,k)=>(i?"<td>":"<th>")+solu(c)+(i&&k===s&&max>0?'<i style="width:'+Math.max(0,100*c/max)+'%"></i>':"")+(i?"</td>":"</th>")).join("")+"</tr>").join("");
@@ -936,7 +1118,7 @@ const taulu=(id,rivit,s)=>$(id).innerHTML=rivitHtml(rivit,s);
 const lohko=(otsikko,rivit)=>"<h3>"+esc(otsikko)+'</h3><div class="vieri"><table>'+rivitHtml(rivit)+"</table></div>";
 const laukojat=j=>[["Pelaaja","Pelit","Lauk/ott"],...(D.top[j]||[])];
 const nimet=Object.keys(D.j).sort();
-$("pvm").textContent="Päivitetty "+D.pvm+". Tilastot viimeisiltä 90 päivältä.";
+$("pvm").textContent="Tilastot viimeisiltä 90 päivältä.";
 for(const id of ["a","b"]) $(id).innerHTML=nimet.map(n=>"<option>"+esc(n)+"</option>").join("");
 $("b").selectedIndex=1;
 function kokoonpanoHtml(j){
@@ -984,7 +1166,7 @@ $("ottelu").innerHTML=tulevat.length
 $("ottelu").value="0";
 $("nhlselite").innerHTML=selite("NHL");
 $("kortit").innerHTML=tulevat.slice(0,12).map((o,i)=>'<button class="kortti" data-ottelu="'+i+'" aria-pressed="'+(i==0)+'">'
- +vsKortti(nhlJoukkue(o[1]),nhlJoukkue(o[2]),(oma(o)?"★ ":"")+(o[3]?"Käynnissä":aika(o[0]))+(o[4]?" · "+o[1]+" toinen ilta peräkkäin":"")+(o[5]?" · "+o[2]+" toinen ilta peräkkäin":""))+"</button>").join("");
+ +vsKortti(nhlJoukkue(o[1]),nhlJoukkue(o[2]),(oma(o)?"★ ":"")+(o[3]?"Käynnissä":aika(o[0]))+(D.paikat[o[0]+"|"+o[1]]?" · "+D.paikat[o[0]+"|"+o[1]]:"")+(o[4]?" · "+o[1]+" toinen ilta peräkkäin":"")+(o[5]?" · "+o[2]+" toinen ilta peräkkäin":""))+"</button>").join("");
 }
 function valitseOttelu(){
  const o=tulevat[$("ottelu").value];
@@ -1059,12 +1241,13 @@ document.addEventListener("click",e=>{
   return suunta*(isNaN(p)||isNaN(q)?x.localeCompare(y,"fi"):p-q);
  }).forEach(r=>r.parentNode.appendChild(r));
 });
-$("yootsikko").textContent="Tulokset "+pv(D.yo.pvm);
+// ottelupäivä on Pohjois-Amerikan aikaa, Suomessa pelit pelataan seuraavaa päivää vastaisena yönä
+$("yootsikko").textContent="Tulokset yöltä "+pv(new Date(Date.parse(D.yo.pvm)+864e5).toISOString().slice(0,10));
 const VARIT={ANA:"#f47a38",BOS:"#ffb81c",BUF:"#003087",CGY:"#c8102e",CAR:"#ce1126",CHI:"#cf0a2c",COL:"#6f263d",CBJ:"#002654",DAL:"#006847",DET:"#ce1126",EDM:"#ff4c00",FLA:"#c8102e",LAK:"#111111",MIN:"#154734",MTL:"#af1e2d",NSH:"#ffb81c",NJD:"#ce1126",NYI:"#00539b",NYR:"#0038a8",OTT:"#c52032",PHI:"#f74902",PIT:"#fcb514",SJS:"#006d75",SEA:"#001628",STL:"#002f87",TBL:"#002868",TOR:"#00205b",UTA:"#6cace4",VAN:"#00205b",VGK:"#b4975a",WSH:"#c8102e",WPG:"#041e42"};
 const vari=j=>VARIT[j]||"#1857d6";
 const klikattava=id=>D.pel.some(p=>p[8]==id)?' data-pelaaja="'+id+'"':"";
 const tulosLogo=(j,havio)=>havio?logo(j).replace("<img ",'<img class="havio" '):logo(j);
-$("yo").innerHTML=D.yo.pelit.map(g=>'<div class="kortti" style="--v1:'+vari(g[0])+";--v2:"+vari(g[1])+'"><div class="tulos luku">'+tulosLogo(g[0],g[2]<g[3])+"<span>"+g[2]+" - "+g[3]+"</span>"+tulosLogo(g[1],g[3]<g[2])+"</div>"+g[4].map(t=>'<div class="pelaaja"'+klikattava(t[0])+">"+kasvo(D.kuva[t[0]])+"<div><b>"+esc(t[1])+"</b><br>"+t[2]+"+"+t[3]+", "+t[4]+" laukausta</div></div>").join("")+"</div>").join("");
+$("yo").innerHTML=D.yo.pelit.map((g,i)=>'<div class="kortti avattava" data-nhlpeli="'+i+'" style="--v1:'+vari(g[0])+";--v2:"+vari(g[1])+'"><p>'+esc(D.paikat[D.yo.pvm+"|"+g[0]]||"")+'</p><div class="tulos luku">'+tulosLogo(g[0],g[2]<g[3])+"<span>"+g[2]+" - "+g[3]+"</span>"+tulosLogo(g[1],g[3]<g[2])+"</div>"+g[4].map(t=>'<div class="pelaaja"'+klikattava(t[0])+">"+kasvo(D.kuva[t[0]])+"<div><b>"+esc(t[1])+"</b><br>"+t[2]+"+"+t[3]+", "+t[4]+" laukausta</div></div>").join("")+"</div>").join("");
 $("suomi").innerHTML=D.suomi.filter(f=>f[3]==D.yo.pvm).map(f=>'<div class="kortti"><div class="pelaaja"'+klikattava(f[0])+">"+kasvo(D.kuva[f[0]])+"<div><h3>"+esc(f[1])+"</h3>"+logo(f[2])+" vs "+esc(f[4])+"</div></div><p>"+esc(f[5])+"</p></div>").join("")||"<p>Ei suomalaisia viime yön peleissä.</p>";
 document.addEventListener("click",e=>{
  const el=e.target.closest("[data-pelaaja]"); if(!el) return;
@@ -1088,7 +1271,7 @@ function merkki(u){return u?'<img loading="lazy" alt="" src="'+esc(u).replace(/"
 const ottelukortti=g=>{
  const nimi=(n,l,havio)=>'<div class="puoli'+(havio?" hav":"")+'">'+merkki(l)+"<b>"+esc(n)+"</b></div>";
  const tekijat=i=>"<ul>"+((g[7]||[])[i]||[]).map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>";
- return '<div class="kortti"><p>'+esc(aika(g[0]))+'</p><div class="peli">'+nimi(g[1],g[2],+g[3]<+g[6])
+ return '<div class="kortti'+(g[8]?' avattava" data-tulos="'+esc(g[0]+"|"+g[1]).replace(/"/g,"&quot;"):"")+'"><p>'+esc(aika(g[0])+(liigaNyt&&valittuLiiga&&(liigaNyt.paikat||{})[g[0]+"|"+g[1]]?" · "+liigaNyt.paikat[g[0]+"|"+g[1]]:""))+'</p><div class="peli">'+nimi(g[1],g[2],+g[3]<+g[6])
   +'<div class="luku lukema">'+(g[3]===""?"–":esc(g[3])+" - "+esc(g[6]))+"</div>"+nimi(g[4],g[5],+g[6]<+g[3])
   +tekijat(0)+"<span></span>"+tekijat(1)+"</div></div>";
 };
@@ -1098,7 +1281,7 @@ const pieni=u=>u&&u.startsWith("https://a.espncdn.com/i/")?"https://a.espncdn.co
 const av=n=>{const u=pieni((liigaNyt.kuvat||{})[n]);return '<span class="av">'+esc(n.split(" ").map(o=>o[0]).slice(0,2).join(""))+(u?'<img loading="lazy" alt="" src="'+att(u)+'" onerror="this.remove()">':"")+"</span>";};
 const tlogo=n=>merkki((liigaNyt.logot||{})[n]);
 function tbl(o,h,rivit){
- const solu=(x,i)=>i==0&&h[0]=="Pelaaja"?'<td data-nimi="'+att(x)+'">'+((liigaNyt.koris||liigaNyt.kiekko)?av(x):"")+esc(x)+"</td>":(h[i]=="Joukkue"?"<td>"+tlogo(x)+esc(x)+"</td>":h[i]=="Vire"?'<td><div class="vire">'+ruudut(x)+"</div></td>":"<td>"+esc(x)+"</td>");
+ const solu=(x,i)=>i==0&&h[0]=="Pelaaja"?'<td data-nimi="'+att(x)+'">'+(liigaNyt.koris?av(x):"")+esc(x)+"</td>":(h[i]=="Joukkue"?'<td data-joukkue="'+att(x)+'">'+tlogo(x)+esc(x)+"</td>":h[i]=="Vire"?'<td><div class="vire">'+ruudut(x)+"</div></td>":"<td>"+esc(x)+"</td>");
  return "<div><h3>"+o+'</h3><div class="vieri"><table><tr>'+h.map(x=>"<th>"+x+"</th>").join("")+"</tr>"+rivit.map(r=>"<tr>"+r.map(solu).join("")+"</tr>").join("")+"</table></div></div>";
 }
 let liigaPeli="";
@@ -1133,17 +1316,18 @@ function liigaHtml(l){
  liigaNyt=l;
  const joukkueet=(l.joukkueet||[]).map(r=>r[0]).sort();
  const oma=g=>[g[1],g[4]].some(n=>suosikit.includes(l.nimi+":"+n));
- const kortit=(lista,pelattu)=>lista.length?'<div class="kortit">'+[...lista].sort((a,b)=>oma(b)-oma(a)).map(g=>{const k=[g[0],g[1],(l.logot||{})[g[1]]||g[2],pelattu?g[3]:"",g[4],(l.logot||{})[g[4]]||g[5],pelattu?g[6]:"",g[7]];return ottelukortti(k);}).join("")+"</div>":"<p>Ei otteluita lähipäivinä.</p>";
+ const kortit=(lista,pelattu)=>lista.length?'<div class="kortit">'+[...lista].sort((a,b)=>oma(b)-oma(a)).map(g=>{const k=[g[0],g[1],(l.logot||{})[g[1]]||g[2],pelattu?g[3]:"",g[4],(l.logot||{})[g[4]]||g[5],pelattu?g[6]:"",g[7],g[8]];return ottelukortti(k);}).join("")+"</div>":"<p>Ei otteluita lähipäivinä.</p>";
  const valinta=(id,i)=>'<select id="'+id+'">'+joukkueet.map((n,k)=>"<option"+(k==i?" selected":"")+">"+esc(n)+"</option>").join("")+"</select>";
  const otsikot=l.kiekko?["Joukkue","O","V","JV","JH","H","P"]:l.koris?["Joukkue","V","H","V-%"]:["Joukkue","O","V","T","H","ME","P"];
- const sivut={tulokset:["Tulokset",()=>kortit(l.tulokset,true)],
+ const sivut={tulokset:["Tulokset",()=>{const g=l.tulokset.find(g=>g[0]+"|"+g[1]==liigaTulos&&g[8]);
+    return (g?peliNakyma(g[1],g[4],g[3]+" - "+g[6],g[8]):"")+kortit(l.tulokset,true);}],
   ottelut:["Ottelut",()=>{
     const joukkue=(n,logo)=>{
      const rivi=(l.joukkueet||[]).find(x=>x[0]==n), lohko=l.taulukot.find(t=>t[1].some(x=>x[0]==n));
      return {nimi:n,logo:(l.logot||{})[n]||logo,vire:rivi?rivi[2]:"",sija:lohko?lohko[1].findIndex(x=>x[0]==n)+1:0};
     };
     const valittu=l.tulevat.find(g=>g[1]+"|"+g[4]==liigaPeli);
-    return l.tulevat.length?(valittu?otteluNakyma(l,valittu):"")+selite(l.nimi)+'<div class="kortit vs-lista">'+[...l.tulevat].sort((a,b)=>oma(b)-oma(a)).map(g=>'<div class="kortti" data-peli="'+att(g[1]+"|"+g[4])+'">'+vsKortti(joukkue(g[1],g[2]),joukkue(g[4],g[5]),aika(g[0])+" · avaa vertailu")+"</div>").join("")+"</div>":"<p>Ei otteluita lähipäivinä.</p>";
+    return l.tulevat.length?(valittu?otteluNakyma(l,valittu):"")+selite(l.nimi)+'<div class="kortit vs-lista">'+[...l.tulevat].sort((a,b)=>oma(b)-oma(a)).map(g=>'<div class="kortti" data-peli="'+att(g[1]+"|"+g[4])+'">'+vsKortti(joukkue(g[1],g[2]),joukkue(g[4],g[5]),aika(g[0])+((l.paikat||{})[g[0]+"|"+g[1]]?" · "+l.paikat[g[0]+"|"+g[1]]:"")+" · avaa vertailu")+"</div>").join("")+"</div>":"<p>Ei otteluita lähipäivinä.</p>";
   }],
   vertailu:["Vertailu",()=>joukkueet.length>1?valinta("va",0)+" "+valinta("vb",1)+'<div id="lvert" class="vertailu"></div>':"<p>Ei vertailutietoja.</p>"],
   sarja:["Sarjataulukko",()=>'<div class="rinnan">'+l.taulukot.map(([n,rivit])=>tbl(esc(n.replace("Eastern Conference","Itäinen konferenssi").replace("Western Conference","Läntinen konferenssi")),otsikot,rivit.map(r=>[r[0],...r[3]]))).join("")+"</div>"],
@@ -1185,7 +1369,7 @@ document.addEventListener("click",e=>{
  const p=e.target.closest("[data-nimi]"); if(!p) return;
  const l=D.liigat[valittuLiiga-1], n=p.dataset.nimi, loki=(l.lokit||{})[n]; if(!loki) return;
  const rivit=[...loki].reverse(), sum=i=>rivit.reduce((a,x)=>a+(parseFloat(x[i])||0),0), ka=i=>(sum(i)/rivit.length).toFixed(1);
- let h='<div class="pelaaja">'+((l.koris||l.kiekko)?av(n):"")+"<h2>"+esc(n)+"</h2></div>";
+ let h='<div class="pelaaja">'+(l.koris?av(n):"")+"<h2>"+esc(n)+"</h2></div>";
  if(l.koris) h+=laatat([["Minuutit",ka(2)],["Pisteet",ka(3)],["Levypallot",ka(4)],["Syötöt",ka(5)],["Riistot",ka(6)],["Torjunnat",ka(7)],["Menetykset",ka(8)],["Virheet",ka(12)]])
    +tbl("Viime pelit",["Päivä","Vastus","Min","Pisteet","Levyp.","Syötöt","Riistot","Torj.","Menet.","Heitot","3 p","Vapaah.","Virheet","+/-"],rivit);
  else if(l.kiekko) h+=tbl("Viimeisimmät maalit",["Päivä","Vastus",""],rivit);
@@ -1194,7 +1378,7 @@ document.addEventListener("click",e=>{
  $("lpelaaja").innerHTML=h+'<button class="sulje">Sulje pelaajakortti</button>';
  $("lpelaaja").scrollIntoView({behavior:"smooth"});
 });
-document.addEventListener("click",e=>{const b=e.target.closest("[data-liiga]"); if(b){valittuLiiga=+b.dataset.liiga; naytaLiiga();}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-liiga]"); if(b){valittuLiiga=+b.dataset.liiga; document.getElementById("seura").innerHTML=""; naytaLiiga();}});
 naytaLiiga();
 """
 
