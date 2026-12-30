@@ -776,10 +776,11 @@ def main():
 
 POHJA = r"""<!doctype html><html lang="fi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>__NIMI__ | NHL</title><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<title>__NIMI__</title><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
 <style>__TYYLI__</style></head><body>
 <h1>__NIMI__</h1>
 <div class="liigat" id="liigat"></div>
+<div class="banneri" id="banneri"></div>
 <div id="muu" hidden></div>
 <div id="nhl">
 <p id="pvm"></p>
@@ -809,7 +810,8 @@ const D=__DATA__;
 __SKRIPTI__</script></body></html>
 """
 
-TYYLI = r""".sulje{background:none;border:1px solid var(--viiva);border-radius:6px;padding:8px 14px;margin-bottom:16px}
+TYYLI = r""".merkki{width:30px;height:30px;border-radius:4px;background:#fff;color:#0b0d10;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+.sulje{background:none;border:1px solid var(--viiva);border-radius:6px;padding:8px 14px;margin-bottom:16px}
 .vire .j{background:#f59e0b;color:#0b0d10;box-shadow:inset 0 -5px 0 #16a34a}.vire .jh{box-shadow:inset 0 -5px 0 #dc2626}td .vire{margin:0;justify-content:flex-end}
 .selite{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12px;color:var(--himmea);margin:0 0 12px}.selite .vire{margin:0}
 .vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center}
@@ -873,7 +875,7 @@ select{width:49%}#ottelu{display:none}input{width:100%;margin-bottom:12px}
 .pylvaat{display:flex;gap:4px;align-items:flex-end;height:110px;margin:8px 0}
 .pylvaat div{flex:1;max-width:36px;text-align:center;font-size:12px}.pylvaat i{display:block;background:var(--a)}
 summary{cursor:pointer;padding:10px 12px;background:var(--kortti);border:1px solid var(--viiva);border-radius:6px;margin-bottom:8px;font-size:13px;font-weight:600}
-.rinnan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:0 18px;align-items:start}.rinnan>*{min-width:0}
+.rinnan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,570px),1fr));gap:0 18px;align-items:start}.rinnan>*{min-width:0}
 .kortit{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:10px;margin-bottom:18px}
 .kortti{background:var(--kortti);border:1px solid var(--viiva);border-radius:6px;padding:12px;text-align:left}
 button.kortti[aria-pressed=true],.kortti:hover{border-color:#4a5363}button.kortti[aria-pressed=true]{border-color:var(--a)}
@@ -884,6 +886,18 @@ button.kortti[aria-pressed=true],.kortti:hover{border-color:#4a5363}button.kortt
 #suosikit button,.valitsin button{background:none;border:1px solid var(--viiva);border-radius:4px;padding:5px 10px;margin:0 4px 4px 0}
 #suosikit button[aria-pressed=true],.valitsin button[aria-pressed=true]{border-color:var(--a);background:#3b82f622}
 #suosikit img{margin:0;width:30px;height:30px}
+body::before{content:"";position:fixed;inset:0;z-index:-1;opacity:.07;background:var(--kentta) center 62%/min(1500px,150vw) no-repeat}
+body[data-laji=jaa]{--kentta:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20200%2085%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%27.8%27%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%27198%27%20height%3D%2783%27%20rx%3D%2728%27/%3E%3Cpath%20d%3D%27M100%201V84%27%20stroke%3D%27%23e5484d%27%20stroke-width%3D%272%27/%3E%3Cpath%20d%3D%27M75%201V84M125%201V84%27%20stroke%3D%27%233b82f6%27%20stroke-width%3D%272%27/%3E%3Cpath%20d%3D%27M11%209V76M189%209V76%27%20stroke%3D%27%23e5484d%27/%3E%3Ccircle%20cx%3D%27100%27%20cy%3D%2742.5%27%20r%3D%2715%27/%3E%3Cg%20stroke%3D%27%23e5484d%27%3E%3Ccircle%20cx%3D%2731%27%20cy%3D%2720%27%20r%3D%2713%27/%3E%3Ccircle%20cx%3D%2731%27%20cy%3D%2765%27%20r%3D%2713%27/%3E%3Ccircle%20cx%3D%27169%27%20cy%3D%2720%27%20r%3D%2713%27/%3E%3Ccircle%20cx%3D%27169%27%20cy%3D%2765%27%20r%3D%2713%27/%3E%3C/g%3E%3C/svg%3E");--vari:#1d4ed8}
+body[data-laji=kori]{--kentta:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20188%20100%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%27.8%27%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%27186%27%20height%3D%2798%27/%3E%3Cpath%20d%3D%27M94%201V99%27/%3E%3Ccircle%20cx%3D%2794%27%20cy%3D%2750%27%20r%3D%2712%27/%3E%3Cpath%20d%3D%27M1%2034H38V66H1M187%2034H150V66H187M1%206H28C78%2014%2078%2086%2028%2094H1M187%206H160C110%2014%20110%2086%20160%2094H187%27/%3E%3Ccircle%20cx%3D%2738%27%20cy%3D%2750%27%20r%3D%2712%27/%3E%3Ccircle%20cx%3D%27150%27%20cy%3D%2750%27%20r%3D%2712%27/%3E%3C/svg%3E");--vari:#c2560c}
+body[data-laji=futis]{--kentta:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20210%20136%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%27.8%27%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%27208%27%20height%3D%27134%27/%3E%3Cpath%20d%3D%27M105%201V135%27/%3E%3Ccircle%20cx%3D%27105%27%20cy%3D%2768%27%20r%3D%2718%27/%3E%3Cpath%20d%3D%27M1%2028H33V108H1M209%2028H177V108H209M1%2050H11V86H1M209%2050H199V86H209M33%2053Q48%2068%2033%2083M177%2053Q162%2068%20177%2083%27/%3E%3C/svg%3E");--vari:#15803d}
+.banneri{position:relative;display:flex;align-items:center;gap:18px;overflow:hidden;margin:14px 0 4px;padding:26px 24px;border-radius:10px;border:1px solid var(--viiva);background:linear-gradient(100deg,var(--vari),#13161b 68%)}
+.banneri::after{content:"";position:absolute;right:-20px;top:-25%;width:min(520px,70%);height:150%;background:var(--kentta) center/contain no-repeat;opacity:.3;transform:rotate(-8deg)}
+.banneri img{width:64px;height:64px;margin:0;padding:6px;background:#fff;border-radius:10px}
+.banneri h2{margin:0;font-size:36px;letter-spacing:1px}.banneri span{color:#ffffffb0;font-size:13px}
+.kortti{transition:border-color .2s,transform .2s,box-shadow .2s}.kortti:hover{transform:translateY(-2px);box-shadow:0 8px 24px #0008}
+th{background:#181c23}h3{border-left:3px solid var(--vari,var(--a));padding-left:8px}
+.liigat button[aria-pressed=true],nav button[aria-pressed=true],.valilehdet button[aria-pressed=true]{border-color:var(--vari,var(--a))}
+@media(max-width:600px){.banneri{padding:16px}.banneri h2{font-size:26px}.banneri img{width:48px;height:48px}}
 """
 
 SKRIPTI = r"""const $=id=>document.getElementById(id);
@@ -952,7 +966,7 @@ function vertaa(){
  h2h(a,b);
  $("vertlisa").innerHTML=[a,b].map(j=>"<details open><summary>"+esc(j)+": "+(D.k[j]?"laukojat, maalivahdit ja kokoonpano":"laukojat ja maalivahdit")+"</summary>"+
   lohko(j+": top 5 laukojat",laukojat(j))+
-  lohko(j+": maalivahdit",[["Maalivahti","Ott","Torj-%","PM/ott","Viim. 5"],
+  lohko(j+": maalivahdit",[["Maalivahti","Ott","Torj-%","PM/60 min","Viim. 5"],
    ...D.mv.filter(m=>m[1]==j).sort((p,q)=>q[2]-p[2]).map(m=>[m[0],m[2],m[4],m[5],m[7]])])+kokoonpanoHtml(j)+"</details>"
  ).join("");
 }
@@ -988,7 +1002,7 @@ document.addEventListener("click",e=>{
   piirraOttelut();valitseOttelu();}
 });
 taulu("joukkueet",[["Joukkue","Voitot","PM","Vast. lauk"],...[...nimet].sort((a,b)=>D.j[b].v-D.j[a].v).map(n=>[n,D.j[n].v+"/"+D.j[n].n,D.j[n].pm,D.j[n].vl])]);
-taulu("vahdit",[["Maalivahti","Joukkue","Ott","V","Torj-%","PM/ott","NP"],...D.mv.filter(m=>m[2]>=5).map(m=>m.slice(0,7))]);
+taulu("vahdit",[["Maalivahti","Joukkue","Ott","V","Torj-%","PM/60 min","NP"],...D.mv.filter(m=>m[2]>=5).map(m=>m.slice(0,7))]);
 taulu("porssi",[["Pelaaja","Joukkue","O","M","S","P"],...D.porssi],5);
 const liiga=(otsikko,lista)=>"<div>"+lohko(otsikko,[["Joukkue","O","V","H","JA","P"],...lista.map(t=>[t.j,t.gamesPlayed,t.wins,t.losses,t.otLosses,t.points])])+"</div>";
 $("sarja").innerHTML=[...new Set(D.sarja.map(t=>t.conferenceName))].map(k=>liiga(k,D.sarja.filter(t=>t.conferenceName==k).sort((a,b)=>b.points-a.points||a.gamesPlayed-b.gamesPlayed))).join("")||"Sarjataulukkoa ei saatu haettua.";
@@ -1061,7 +1075,7 @@ document.addEventListener("click",e=>{
 const ajat=D.pel.filter(p=>p[2]>=10).map(p=>[p[0],p[1],p[9],p[10],+(p[10]-p[9]).toFixed(1)]).sort((a,b)=>b[4]-a[4]);
 const aikaotsikko=["Pelaaja","Joukkue","Kausi","Viim. 5","Ero"];
 taulu("aikaylos",[aikaotsikko,...ajat.slice(0,15)]); taulu("aikaalas",[aikaotsikko,...ajat.slice(-15).reverse()]);
-const nimike={yo:"Tulokset",ottelut:"Ottelut",sarja:"Sarjataulukko",porssi:"Pistepörssi",haku:"Pelaajahaku",kuumat:"Kuumat",peliaika:"Peliaika",mv:"Maalivahdit",vire:"Vire",kv:"Koti ja vieras",yvav:"Erikoistilanteet",jaahyt:"Jäähyt"};
+const nimike={yo:"Tulokset",ottelut:"Ottelut",sarja:"Sarjataulukko",porssi:"Pistepörssi",haku:"Pelaajahaku",kuumat:"Kuumat pelaajat",peliaika:"Peliaika",mv:"Maalivahdit",vire:"Vire",kv:"Koti ja vieras",yvav:"Yli- ja alivoima",jaahyt:"Jäähyt"};
 function nayta(){
  const h=location.hash.slice(1), valittu=nimike[h]?h:"yo";
  $("paa").innerHTML="";
@@ -1132,7 +1146,7 @@ function liigaHtml(l){
     return l.tulevat.length?(valittu?otteluNakyma(l,valittu):"")+selite(l.nimi)+'<div class="kortit vs-lista">'+[...l.tulevat].sort((a,b)=>oma(b)-oma(a)).map(g=>'<div class="kortti" data-peli="'+att(g[1]+"|"+g[4])+'">'+vsKortti(joukkue(g[1],g[2]),joukkue(g[4],g[5]),aika(g[0])+" · avaa vertailu")+"</div>").join("")+"</div>":"<p>Ei otteluita lähipäivinä.</p>";
   }],
   vertailu:["Vertailu",()=>joukkueet.length>1?valinta("va",0)+" "+valinta("vb",1)+'<div id="lvert" class="vertailu"></div>':"<p>Ei vertailutietoja.</p>"],
-  sarja:["Sarjataulukko",()=>'<div class="rinnan">'+l.taulukot.map(([n,rivit])=>tbl(esc(n),otsikot,rivit.map(r=>[r[0],...r[3]]))).join("")+"</div>"],
+  sarja:["Sarjataulukko",()=>'<div class="rinnan">'+l.taulukot.map(([n,rivit])=>tbl(esc(n.replace("Eastern Conference","Itäinen konferenssi").replace("Western Conference","Läntinen konferenssi")),otsikot,rivit.map(r=>[r[0],...r[3]]))).join("")+"</div>"],
   pelaajat:["Pelaajatilastot",()=>{let h="";
     if(l.pelaajat) h='<div class="rinnan">'+["Pisteet","Levypallot","Syötöt"].map((o,i)=>tbl(o,["Pelaaja","Joukkue","O","P","LP","S"],l.pelaajat[i])).join("")+"</div>";
     else if(l.porssi&&l.porssi.length) h=tbl("Maalipörssi",["Pelaaja","Joukkue","Maalit"],l.porssi);
@@ -1145,7 +1159,10 @@ function liigaHtml(l){
 document.addEventListener("click",e=>{const b=e.target.closest("[data-sivu]"); if(b){liigaSivu=b.dataset.sivu; naytaLiiga();}});
 let valittuLiiga=0;
 function naytaLiiga(){
- $("liigat").innerHTML=[{nimi:"NHL",logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"},...D.liigat].map((l,i)=>'<button data-liiga="'+i+'" aria-pressed="'+(i==valittuLiiga)+'">'+(l.logo?'<img alt="" src="'+esc(l.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':"")+esc(l.nimi)+"</button>").join("");
+ $("liigat").innerHTML=[{nimi:"NHL",logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"},...D.liigat].map((l,i)=>'<button data-liiga="'+i+'" aria-pressed="'+(i==valittuLiiga)+'">'+(l.logo?'<img alt="" src="'+esc(l.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':'<span class="merkki">'+esc(l.nimi[0])+"</span>")+esc(l.nimi)+"</button>").join("");
+ const sarja=valittuLiiga?D.liigat[valittuLiiga-1]:{nimi:"NHL",kiekko:true,logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"};
+ document.body.dataset.laji=sarja.kiekko?"jaa":sarja.koris?"kori":"futis";
+ $("banneri").innerHTML=(sarja.logo?'<img alt="" src="'+esc(sarja.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':"")+"<div><h2>"+esc(sarja.nimi)+"</h2><span>Tulokset, ottelut ja tilastot · päivitetty "+D.pvm+"</span></div>";
  $("nhl").hidden=valittuLiiga!=0; $("muu").hidden=valittuLiiga==0;
  $("muu").innerHTML=valittuLiiga?liigaHtml(D.liigat[valittuLiiga-1]):"";
  if(valittuLiiga) vertaaLiigassa();
@@ -1170,7 +1187,7 @@ document.addEventListener("click",e=>{
  const rivit=[...loki].reverse(), sum=i=>rivit.reduce((a,x)=>a+(parseFloat(x[i])||0),0), ka=i=>(sum(i)/rivit.length).toFixed(1);
  let h='<div class="pelaaja">'+((l.koris||l.kiekko)?av(n):"")+"<h2>"+esc(n)+"</h2></div>";
  if(l.koris) h+=laatat([["Minuutit",ka(2)],["Pisteet",ka(3)],["Levypallot",ka(4)],["Syötöt",ka(5)],["Riistot",ka(6)],["Torjunnat",ka(7)],["Menetykset",ka(8)],["Virheet",ka(12)]])
-   +tbl("Viime pelit",["Päivä","Vastus","Min","P","LP","S","R","T","M","2+3p","3p","VH","V","+/-"],rivit);
+   +tbl("Viime pelit",["Päivä","Vastus","Min","Pisteet","Levyp.","Syötöt","Riistot","Torj.","Menet.","Heitot","3 p","Vapaah.","Virheet","+/-"],rivit);
  else if(l.kiekko) h+=tbl("Viimeisimmät maalit",["Päivä","Vastus",""],rivit);
  else h+=laatat([["Ottelut",rivit.length],["Maalit",sum(3)],["Syötöt",sum(4)],["Laukaukset",sum(5)],["Maalia kohti",sum(6)],["Rikkeet",sum(7)],["Keltaiset",sum(8)],["Punaiset",sum(9)]])
    +tbl("Ottelut",["Päivä","Vastus","Avaus","Maalit","Syötöt","Lauk.","Kohti","Rikkeet","Kelt.","Pun."],rivit);
