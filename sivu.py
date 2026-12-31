@@ -1034,6 +1034,23 @@ nav,.valilehdet{flex-wrap:wrap;overflow:visible}
 .pelaaja h3{border:0;padding:0;margin:0;color:var(--teksti);text-transform:none;letter-spacing:0;font-size:17px}
 .tulos img.havio{opacity:.45}
 @media(max-width:600px){nav,.valilehdet{position:static}}
+@media(max-width:600px){
+body{padding:0 8px 32px}
+.vieri{padding:0;-webkit-overflow-scrolling:touch}
+table{font-size:12px}
+td,th{padding:7px 3px}
+th{font-size:9px;letter-spacing:0}
+td:first-child,th:first-child{padding-left:8px;white-space:normal;position:sticky;left:0;background:var(--kortti);z-index:1}
+th:first-child{background:#181c23}
+td:last-child,th:last-child{padding-right:8px}
+td[data-joukkue],td:nth-child(2){white-space:normal;line-height:1.2}
+td img{width:18px;height:18px;margin-right:4px}
+td .av,td .kasvo{width:28px!important;height:28px!important;margin-right:6px}
+td .av img{width:100%;height:100%}
+td i{display:none}
+td .vire{gap:2px}
+td .vire i{display:block;width:15px;height:18px;line-height:18px;font-size:9px}
+}
 """
 
 SKRIPTI = r"""const $=id=>document.getElementById(id);
