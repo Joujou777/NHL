@@ -1152,10 +1152,10 @@ tr.pp td:first-child{position:sticky}
 @keyframes kasva{from{transform:scaleX(0)}}
 @keyframes ilmesty{from{opacity:0;transform:scale(3)}}
 @media(prefers-reduced-motion:reduce){.kisa .rata i,tr.pp td:first-child::after,.mitta u i,.kaukalo circle{animation:none}}
-#paa{margin-bottom:0;flex-wrap:nowrap}#paa button{font-size:13px;padding:12px 14px}@media(max-width:600px){#paa button{flex:1;padding:12px 2px;letter-spacing:.3px}}
-#ala{position:static;border:0;gap:6px;flex-wrap:wrap;overflow:visible;margin:10px 0 14px}#ala[hidden]{display:none}
-#ala button{border:1px solid var(--viiva);border-radius:99px;padding:6px 12px;font-size:12px;text-transform:none;letter-spacing:0}
-#ala button[aria-pressed=true]{background:var(--teksti);color:var(--bg);border-color:var(--teksti)}
+:is(#paa,.paa){margin-bottom:0;flex-wrap:nowrap}:is(#paa,.paa) button{font-size:13px;padding:12px 14px}@media(max-width:600px){:is(#paa,.paa) button{flex:1;padding:12px 2px;letter-spacing:.3px}}
+:is(#ala,.ala){position:static;border:0;gap:6px;flex-wrap:wrap;overflow:visible;margin:10px 0 14px}:is(#ala,.ala)[hidden]{display:none}
+:is(#ala,.ala) button{border:1px solid var(--viiva);border-radius:99px;padding:6px 12px;font-size:12px;text-transform:none;letter-spacing:0}
+:is(#ala,.ala) button[aria-pressed=true]{background:var(--teksti);color:var(--bg);border-color:var(--teksti)}
 /* --- Ottelukortit joukkueiden väreillä --- */
 .kortti.duo{position:relative;overflow:hidden;padding:18px 14px 14px;border-radius:12px;background:linear-gradient(105deg,color-mix(in srgb,var(--v1) 34%,transparent),transparent 44%,transparent 56%,color-mix(in srgb,var(--v2) 34%,transparent)),var(--kortti)}
 .kortti.duo::before{content:"";position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,color-mix(in srgb,var(--v1) 85%,#fff) 50%,color-mix(in srgb,var(--v2) 85%,#fff) 50%)}
@@ -1190,13 +1190,13 @@ tr.pp td:first-child{position:sticky}
 :root[data-teema=areena] th,:root[data-teema=areena] th:first-child{background:#1a2d5e}
 :root[data-teema=areena] .banneri{background:linear-gradient(100deg,var(--vari),#14244d 70%)}
 :root[data-teema=areena] .liigat button[aria-pressed=true],:root[data-teema=areena] nav button[aria-pressed=true],:root[data-teema=areena] .valilehdet button[aria-pressed=true]{border-color:#ffc233}
-:root[data-teema=areena] #ala button[aria-pressed=true]{background:#ffc233;border-color:#ffc233;color:#0b1736}
+:root[data-teema=areena] :is(#ala,.ala) button[aria-pressed=true]{background:#ffc233;border-color:#ffc233;color:#0b1736}
 :root[data-teema=areena] .kisa .nuppi{background:#27407a}
 :root[data-teema=nurmi]{--bg:#0b261d;--kortti:#12372a;--teksti:#f1f8f3;--himmea:#9fc4b1;--viiva:#20503e;--a:#d6f249}
 :root[data-teema=nurmi] th,:root[data-teema=nurmi] th:first-child{background:#174334}
 :root[data-teema=nurmi] .banneri{background:linear-gradient(100deg,var(--vari),#12372a 70%)}
 :root[data-teema=nurmi] .liigat button[aria-pressed=true],:root[data-teema=nurmi] nav button[aria-pressed=true],:root[data-teema=nurmi] .valilehdet button[aria-pressed=true]{border-color:#d6f249}
-:root[data-teema=nurmi] #ala button[aria-pressed=true]{background:#d6f249;border-color:#d6f249;color:#0b261d}
+:root[data-teema=nurmi] :is(#ala,.ala) button[aria-pressed=true]{background:#d6f249;border-color:#d6f249;color:#0b261d}
 :root[data-teema=nurmi] .kisa .nuppi{background:#20503e}
 /* --- Joukkuesivu --- */
 body:has(#seura:not(:empty)) #muu,body:has(#seura:not(:empty)) #nhl{display:none}
@@ -1593,7 +1593,13 @@ function liigaHtml(l){
   joukkueet:["Joukkuetilastot",()=>l.joukkueet&&l.joukkueet.length?tbl("Kausi (vire: uusin oikealla)",["Joukkue","O","Vire","Tehdyt","Päästetyt","Kotona","Vieraissa",...(l.koris?[]:["Nollapelit"])],l.joukkueet):"<p>Ei tietoja.</p>"],
   kuri:[l.kiekko?"Jäähyt":l.koris?"Virheet":"Kortit ja rikkeet",()=>l.kuri?'<div class="rinnan">'+tbl("Joukkueet",l.kuri.jh,l.kuri.j)+(l.kuri.p.length?tbl("Pelaajat",l.kuri.ph,l.kuri.p):"")+"</div>":"<p>Tietoja ei ole saatavilla.</p>"],
   suosikit:["Suosikit",()=>'<p>Valittujen joukkueiden ottelut näytetään ensimmäisinä.</p><div class="valitsin">'+joukkueet.map(n=>'<button data-tahti="'+att(l.nimi+":"+n)+'" aria-pressed="'+suosikit.includes(l.nimi+":"+n)+'">'+tlogo(n)+esc(n)+"</button>").join("")+"</div>"]};
- return '<div id="lpelaaja"></div><div class="valilehdet">'+Object.entries(sivut).map(([k,s])=>'<button data-sivu="'+k+'" aria-pressed="'+(k==liigaSivu)+'">'+s[0]+"</button>").join("")+"</div>"+sivut[liigaSivu][1]();
+ // samat neljä päävälilehteä kuin NHL:ssä
+ const ryhmat={"Tulokset":["tulokset"],"Ottelut":["ottelut","vertailu","suosikit"],"Joukkueet":["sarja","joukkueet","kuri"],"Pelaajat":["pelaajat"]};
+ const ryhma=Object.values(ryhmat).find(r=>r.includes(liigaSivu));
+ const nappi=(k,teksti,on)=>'<button data-sivu="'+k+'" aria-pressed="'+on+'">'+teksti+"</button>";
+ const lyhyt={joukkueet:"Tilastot",kuri:l.kiekko?"Jäähyt":l.koris?"Virheet":"Kortit"};
+ return '<div id="lpelaaja"></div><nav class="paa">'+Object.entries(ryhmat).map(([n,r])=>nappi(r[0],n,r==ryhma)).join("")+"</nav>"
+  +(ryhma.length>1?'<nav class="ala">'+ryhma.map(k=>nappi(k,lyhyt[k]||sivut[k][0],k==liigaSivu)).join("")+"</nav>":"")+sivut[liigaSivu][1]();
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-sivu]"); if(b){liigaSivu=b.dataset.sivu; naytaLiiga();}});
 let valittuLiiga=0;
