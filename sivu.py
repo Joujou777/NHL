@@ -341,7 +341,8 @@ def espn_rosterit(polku, idt):
 def muut_liigat():
     """Tulokset, tulevat ottelut ja sarjataulukot ESPN:n avoimesta rajapinnasta."""
     liigat = []
-    alku, loppu = date.today() - timedelta(days=14), date.today() + timedelta(days=14)
+    # 35 päivää taaksepäin, jotta talvitauon aikanakin näkyy viimeisin kierros
+    alku, loppu = date.today() - timedelta(days=35), date.today() + timedelta(days=14)
     for nimi, polku in LIIGAT:
         KUVAT.clear()
         liiga = {"nimi": nimi, "koris": polku.startswith("basketball"),
@@ -437,6 +438,51 @@ def muut_liigat():
     return liigat
 
 
+def liigan_jaahyt(ottelut, kausi):
+    """Jäähyt ovat vain ottelukohtaisissa raporteissa, joten ne haetaan ottelu kerrallaan."""
+    def hae_raportti(tunnus):
+        req = urllib.request.Request(f"https://liiga.fi/api/v2/games/{kausi}/{tunnus}",
+                                     headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=30, context=CTX) as r:
+            d = json.load(r)
+        tulos = {"joukkueet": [], "nimet": {}}
+        for puoli in ("homeTeam", "awayTeam"):
+            t = d["game"][puoli]
+            tulos["joukkueet"].append([t["teamName"], [[e.get("playerId"), e.get("penaltyMinutes") or 0]
+                                                      for e in t["penaltyEvents"]]])
+            for p in d.get(puoli + "Players", []):
+                tulos["nimet"][str(p.get("id"))] = f"{p.get('firstName', '')} {p.get('lastName', '')}".strip().title()
+        return tulos
+
+    joukkueet = defaultdict(lambda: [0, 0])
+    pelaajat = defaultdict(lambda: [0, 0])
+    virheet = 0
+    for o in ottelut:
+        if not o.get("ended"):
+            continue
+        try:
+            r = talletettu(f"liiga-{kausi}-{o['id']}", lambda: hae_raportti(o["id"]), o["start"][:10])
+        except Exception:
+            virheet += 1
+            continue
+        for joukkue, jaahyt in r["joukkueet"]:
+            joukkueet[joukkue][0] += 1
+            for pid, minuutit in jaahyt:
+                joukkueet[joukkue][1] += minuutit
+                nimi = r["nimet"].get(str(pid))
+                if nimi:
+                    pelaajat[(nimi, joukkue)][0] += 1
+                    pelaajat[(nimi, joukkue)][1] += minuutit
+    print(f"Liiga: jäähyt {len(joukkueet)} joukkueelta, {virheet} raporttia epäonnistui")
+    if not joukkueet:
+        return None
+    return {"jh": ["Joukkue", "O", "Jäähymin. / ott"],
+            "j": sorted([[n, o, round(v / o, 1)] for n, (o, v) in joukkueet.items()], key=lambda x: -x[2]),
+            "ph": ["Pelaaja", "Joukkue", "Jäähyt", "Minuutit"],
+            "p": sorted([[n, j, k, m] for (n, j), (k, m) in pelaajat.items()],
+                        key=lambda x: (-x[3], -x[2]))[:20]}
+
+
 def sm_liiga():
     """Koko runkosarja yhdellä haulla. Sarjataulukko lasketaan otteluista."""
     kausi = date.today().year + (date.today().month >= 7)
@@ -490,15 +536,9 @@ def sm_liiga():
             for puoli, t in (("home", k), ("away", v))]}]})
     liiga["tulokset"] = liiga["tulokset"][::-1][:12]
     liiga["tulevat"] = liiga["tulevat"][:12]
-    jaahyt = defaultdict(lambda: [0, 0])
-    for o in ottelut:
-        for t in (o["homeTeam"], o["awayTeam"]):
-            if o.get("ended") and "penaltyEvents" in t:
-                jaahyt[t["teamName"]][0] += 1
-                jaahyt[t["teamName"]][1] += sum(e.get("penaltyMinutes", 0) or 0 for e in t["penaltyEvents"])
-    if any(v for _, v in jaahyt.values()):
-        liiga["kuri"] = {"jh": ["Joukkue", "O", "Jäähymin. / ott"], "ph": [], "p": [],
-                         "j": sorted([[n, o, round(v / o, 1)] for n, (o, v) in jaahyt.items()], key=lambda x: -x[2])}
+    jaahyt = liigan_jaahyt(ottelut, kausi)
+    if jaahyt:
+        liiga["kuri"] = jaahyt
     else:
         print("Liiga: jäähytietoja ei löytynyt")
     liiga["taulukot"] = [["Sarjataulukko", [[n, "", 0, r] for n, r in
@@ -875,7 +915,7 @@ def main():
     data["kuva"] = kuvat
     # viimeisin pelipäivä: tulokset ja kunkin ottelun kolme tehokkainta
     viimeisin = max(t[0] for t in tulokset)
-    data["liigat"] = muut_liigat()
+    data["liigat"] = lyhenna(muut_liigat())
     data["yo"] = {"pvm": viimeisin, "pelit": []}
     for pvm, koti, vieras, kg, vg in tulokset:
         if pvm != viimeisin:
@@ -1040,10 +1080,9 @@ body{padding:0 8px 32px}
 table{font-size:12px}
 td,th{padding:7px 3px}
 th{font-size:9px;letter-spacing:0}
-td:first-child,th:first-child{padding-left:8px;white-space:normal;position:sticky;left:0;background:var(--kortti);z-index:1}
+td:first-child,th:first-child{padding-left:8px;position:sticky;left:0;background:var(--kortti);z-index:1}
 th:first-child{background:#181c23}
 td:last-child,th:last-child{padding-right:8px}
-td[data-joukkue],td:nth-child(2){white-space:normal;line-height:1.2}
 td img{width:18px;height:18px;margin-right:4px}
 td .av,td .kasvo{width:28px!important;height:28px!important;margin-right:6px}
 td .av img{width:100%;height:100%}
@@ -1398,6 +1437,51 @@ document.addEventListener("click",e=>{
 document.addEventListener("click",e=>{const b=e.target.closest("[data-liiga]"); if(b){valittuLiiga=+b.dataset.liiga; document.getElementById("seura").innerHTML=""; naytaLiiga();}});
 naytaLiiga();
 """
+
+# Pitkät seuranimet lyhennetään, jotta ne mahtuvat yhdelle riville puhelimellakin.
+LYHYET = {
+    # NBA
+    **{n: n.split()[-1] for n in (
+        "Atlanta Hawks", "Boston Celtics", "Brooklyn Nets", "Charlotte Hornets", "Chicago Bulls",
+        "Cleveland Cavaliers", "Dallas Mavericks", "Denver Nuggets", "Detroit Pistons",
+        "Golden State Warriors", "Houston Rockets", "Indiana Pacers", "LA Clippers",
+        "Los Angeles Lakers", "Memphis Grizzlies", "Miami Heat", "Milwaukee Bucks",
+        "Minnesota Timberwolves", "New Orleans Pelicans", "New York Knicks", "Oklahoma City Thunder",
+        "Orlando Magic", "Philadelphia 76ers", "Phoenix Suns", "Sacramento Kings",
+        "San Antonio Spurs", "Toronto Raptors", "Utah Jazz", "Washington Wizards")},
+    "Portland Trail Blazers": "Blazers",
+    # Valioliiga
+    "AFC Bournemouth": "Bournemouth", "Brighton & Hove Albion": "Brighton", "Coventry City": "Coventry",
+    "Crystal Palace": "C. Palace", "Hull City": "Hull", "Ipswich Town": "Ipswich", "Leeds United": "Leeds",
+    "Manchester City": "Man City", "Manchester United": "Man United", "Newcastle United": "Newcastle",
+    "Nottingham Forest": "Nottingham", "Tottenham Hotspur": "Tottenham",
+    # La Liga, Serie A
+    "Athletic Club": "Athletic", "Atlético Madrid": "Atlético", "Racing Santander": "Racing",
+    "Rayo Vallecano": "Rayo", "AC Milan": "Milan", "AS Roma": "Roma", "Internazionale": "Inter",
+    # Bundesliga
+    "1. FC Union Berlin": "Union Berlin", "Bayer Leverkusen": "Leverkusen", "Bayern Munich": "Bayern",
+    "Borussia Dortmund": "Dortmund", "Borussia Mönchengladbach": "Gladbach",
+    "Eintracht Frankfurt": "Frankfurt", "FC Augsburg": "Augsburg", "FC Cologne": "Köln",
+    "Hamburg SV": "Hamburg", "RB Leipzig": "Leipzig", "SC Freiburg": "Freiburg",
+    "SC Paderborn 07": "Paderborn", "SV Elversberg": "Elversberg", "Schalke 04": "Schalke",
+    "TSG Hoffenheim": "Hoffenheim", "VfB Stuttgart": "Stuttgart", "Werder Bremen": "Bremen",
+    # Ligue 1
+    "AJ Auxerre": "Auxerre", "AS Monaco": "Monaco", "Le Havre AC": "Le Havre",
+    "Paris Saint-Germain": "PSG", "Stade Rennais": "Rennes",
+}
+
+
+def lyhenna(x):
+    """Vaihtaa lyhyet nimet koko tietorakenteeseen, myös avaimiin (myös muotoon pvm|joukkue)."""
+    if isinstance(x, dict):
+        return {lyhenna(k): lyhenna(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [lyhenna(v) for v in x]
+    if isinstance(x, str):
+        alku, viiva, loppu = x.rpartition("|")
+        return alku + viiva + LYHYET.get(loppu, loppu)
+    return x
+
 
 def rakenna(data_js):
     """Yhdistää pohjan, tyylit ja skriptin yhdeksi index.html-sivuksi."""
