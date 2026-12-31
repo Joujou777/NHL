@@ -392,7 +392,7 @@ def muut_liigat():
         except Exception as e:
             print(f"{nimi}: otteluiden haku epäonnistui ({e})")
         liiga["logo"], liiga["logot"] = liigan_logo(polku), {}
-        liiga["kentat"] = {}
+        liiga["kentat"], liiga["varit"] = {}, {}
         try:
             kausi = kauden_ottelut(polku)
             for t in kausi:
@@ -402,6 +402,8 @@ def muut_liigat():
                         liiga["kentat"][c["team"]["displayName"]] = ", ".join(
                             x for x in (paikka["fullName"], paikka.get("address", {}).get("city")) if x)
                     liiga["logot"][c["team"]["displayName"]] = c["team"].get("logo", "")
+                    if c["team"].get("color"):
+                        liiga["varit"][c["team"]["displayName"]] = "#" + c["team"]["color"]
             liiga["rosterit"] = espn_rosterit(polku, {
                 c["team"]["displayName"]: c["team"]["id"] for t in kausi
                 for c in t["competitions"][0]["competitors"] if c["team"].get("id")})
@@ -977,7 +979,7 @@ POHJA = r"""<!doctype html><html lang="fi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__NIMI__</title><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
 <style>__TYYLI__</style></head><body>
-<h1>__NIMI__</h1>
+<div class="ylapalkki"><h1>__NIMI__</h1><button id="teemanappi" aria-expanded="false" aria-controls="teemat"><i></i>Teema</button></div><div id="teemat" hidden></div>
 <div class="liigat" id="liigat"></div>
 <div class="banneri" id="banneri"></div>
 <div id="seura"></div>
@@ -1148,9 +1150,53 @@ tr.pp td:first-child{position:sticky}
 #ala{position:static;border:0;gap:6px;flex-wrap:wrap;overflow:visible;margin:10px 0 14px}#ala[hidden]{display:none}
 #ala button{border:1px solid var(--viiva);border-radius:99px;padding:6px 12px;font-size:12px;text-transform:none;letter-spacing:0}
 #ala button[aria-pressed=true]{background:var(--teksti);color:var(--bg);border-color:var(--teksti)}
+/* --- Ottelukortit joukkueiden väreillä --- */
+.kortti.duo{position:relative;overflow:hidden;padding:18px 14px 14px;border-radius:12px;background:linear-gradient(105deg,color-mix(in srgb,var(--v1) 34%,transparent),transparent 44%,transparent 56%,color-mix(in srgb,var(--v2) 34%,transparent)),var(--kortti)}
+.kortti.duo::before{content:"";position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,color-mix(in srgb,var(--v1) 85%,#fff) 50%,color-mix(in srgb,var(--v2) 85%,#fff) 50%)}
+.duo>p:first-child{margin:0 0 10px;text-align:center;font-size:12px}
+.duo .tulos{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:48px;line-height:1;margin:4px 0 14px}
+.duo .tulos span{white-space:nowrap;animation:pompsahda .5s .15s cubic-bezier(.2,1.6,.4,1) both}
+.duo .tulos img,.duo .puoli img{width:62px;height:62px;padding:8px;margin:0;border-radius:50%;background:#10131a;box-shadow:0 0 0 2px #ffffff26}
+.duo .puoli img{display:block;margin:0 auto 8px;background:#fff}
+.duo .tulos img.havio{opacity:.45}
+.duo .lukema{font-size:44px;line-height:1;animation:pompsahda .5s .15s cubic-bezier(.2,1.6,.4,1) both}
+.duo .tulos img:first-child,.duo .peli>.puoli:first-child img{animation:vasemmalta .45s ease-out both}
+.duo .tulos img:last-child,.duo .peli>.puoli:nth-child(3) img{animation:oikealta .45s ease-out both}
+.duo .vs-keski{font:700 22px 'Barlow Condensed',system-ui,sans-serif;background:var(--teksti);color:var(--bg);border-radius:50%;width:46px;height:46px;display:flex;align-items:center;justify-content:center;padding:0}
+@keyframes pompsahda{from{opacity:0;transform:scale(.5)}}
+@keyframes vasemmalta{from{opacity:0;transform:translateX(-24px)}}
+@keyframes oikealta{from{opacity:0;transform:translateX(24px)}}
+@media(prefers-reduced-motion:reduce){.duo *{animation:none!important}}
+/* --- Teemat ja teemanappi --- */
+.ylapalkki{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#teemanappi{display:flex;align-items:center;gap:8px;background:var(--kortti);border:1px solid var(--viiva);border-radius:99px;padding:8px 14px;font-size:13px;font-weight:600}
+#teemanappi i,#teemat i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 1px #8888}
+#teemanappi i{background:linear-gradient(135deg,var(--bg) 50%,var(--a) 50%)}
+#teemat{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:0 0 12px}#teemat[hidden]{display:none}
+#teemat button{display:flex;align-items:center;gap:8px;background:var(--kortti);border:1px solid var(--viiva);border-radius:99px;padding:8px 12px;font-size:13px}
+#teemat button[aria-pressed=true]{border-color:var(--teksti);font-weight:600}
+:root[data-teema=jaa]{color-scheme:light;--bg:#eef3f8;--kortti:#ffffff;--teksti:#0f1b2d;--himmea:#55657d;--viiva:#d3deea;--a:#1d4ed8}
+:root[data-teema=jaa] th,:root[data-teema=jaa] th:first-child{background:#e3ebf5}
+:root[data-teema=jaa] .banneri{color:#fff;background:linear-gradient(100deg,var(--vari),#0f1b2d 75%)}
+:root[data-teema=jaa] .kisa .nuppi{background:#dbe4f0}:root[data-teema=jaa] .kisa .rata i+i{background:color-mix(in srgb,var(--vari) 45%,#cfd8e6)}
+:root[data-teema=jaa] .duo .tulos img{background:#0f1b2d}:root[data-teema=jaa] .duo .puoli img{box-shadow:0 0 0 2px #0f1b2d26}
+:root[data-teema=areena]{--bg:#0b1736;--kortti:#14244d;--teksti:#f3f6ff;--himmea:#a3b3da;--viiva:#27407a;--a:#ffc233}
+:root[data-teema=areena] th,:root[data-teema=areena] th:first-child{background:#1a2d5e}
+:root[data-teema=areena] .banneri{background:linear-gradient(100deg,var(--vari),#14244d 70%)}
+:root[data-teema=areena] .liigat button[aria-pressed=true],:root[data-teema=areena] nav button[aria-pressed=true],:root[data-teema=areena] .valilehdet button[aria-pressed=true]{border-color:#ffc233}
+:root[data-teema=areena] #ala button[aria-pressed=true]{background:#ffc233;border-color:#ffc233;color:#0b1736}
+:root[data-teema=areena] .kisa .nuppi{background:#27407a}
+:root[data-teema=nurmi]{--bg:#0b261d;--kortti:#12372a;--teksti:#f1f8f3;--himmea:#9fc4b1;--viiva:#20503e;--a:#d6f249}
+:root[data-teema=nurmi] th,:root[data-teema=nurmi] th:first-child{background:#174334}
+:root[data-teema=nurmi] .banneri{background:linear-gradient(100deg,var(--vari),#12372a 70%)}
+:root[data-teema=nurmi] .liigat button[aria-pressed=true],:root[data-teema=nurmi] nav button[aria-pressed=true],:root[data-teema=nurmi] .valilehdet button[aria-pressed=true]{border-color:#d6f249}
+:root[data-teema=nurmi] #ala button[aria-pressed=true]{background:#d6f249;border-color:#d6f249;color:#0b261d}
+:root[data-teema=nurmi] .kisa .nuppi{background:#20503e}
 """
 
-SKRIPTI = r"""const $=id=>document.getElementById(id);
+SKRIPTI = r"""const VARIT={ANA:"#f47a38",BOS:"#ffb81c",BUF:"#003087",CGY:"#c8102e",CAR:"#ce1126",CHI:"#cf0a2c",COL:"#6f263d",CBJ:"#002654",DAL:"#006847",DET:"#ce1126",EDM:"#ff4c00",FLA:"#c8102e",LAK:"#111111",MIN:"#154734",MTL:"#af1e2d",NSH:"#ffb81c",NJD:"#ce1126",NYI:"#00539b",NYR:"#0038a8",OTT:"#c52032",PHI:"#f74902",PIT:"#fcb514",SJS:"#006d75",SEA:"#001628",STL:"#002f87",TBL:"#002868",TOR:"#00205b",UTA:"#6cace4",VAN:"#00205b",VGK:"#b4975a",WSH:"#c8102e",WPG:"#041e42"};
+const vari=j=>VARIT[j]||"#1857d6";
+const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const kasvo=u=>u?'<img class="kasvo" loading="lazy" alt="" src="'+esc(u).replace(/"/g,"&quot;")+'">':"";
 const logo=j=>'<img loading="lazy" alt="'+esc(j)+'" src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(j)+'_dark.svg">';
@@ -1279,7 +1325,7 @@ $("ottelu").innerHTML=tulevat.length
  :"<option>Ei tulevia otteluita, valitse joukkueet alta</option>";
 $("ottelu").value="0";
 $("nhlselite").innerHTML=selite("NHL");
-$("kortit").innerHTML=tulevat.slice(0,12).map((o,i)=>'<button class="kortti" data-ottelu="'+i+'" aria-pressed="'+(i==0)+'">'
+$("kortit").innerHTML=tulevat.slice(0,12).map((o,i)=>'<button class="kortti duo" style="--v1:'+vari(o[1])+";--v2:"+vari(o[2])+'" data-ottelu="'+i+'" aria-pressed="'+(i==0)+'">'
  +vsKortti(nhlJoukkue(o[1]),nhlJoukkue(o[2]),(oma(o)?"★ ":"")+(o[3]?"Käynnissä":aika(o[0]))+(D.paikat[o[0]+"|"+o[1]]?" · "+D.paikat[o[0]+"|"+o[1]]:"")+(o[4]?" · "+o[1]+" toinen ilta peräkkäin":"")+(o[5]?" · "+o[2]+" toinen ilta peräkkäin":""))+"</button>").join("");
 }
 function valitseOttelu(){
@@ -1358,12 +1404,10 @@ document.addEventListener("click",e=>{
 });
 // ottelupäivä on Pohjois-Amerikan aikaa, Suomessa pelit pelataan seuraavaa päivää vastaisena yönä
 $("yootsikko").textContent="Tulokset yöltä "+pv(new Date(Date.parse(D.yo.pvm)+864e5).toISOString().slice(0,10));
-const VARIT={ANA:"#f47a38",BOS:"#ffb81c",BUF:"#003087",CGY:"#c8102e",CAR:"#ce1126",CHI:"#cf0a2c",COL:"#6f263d",CBJ:"#002654",DAL:"#006847",DET:"#ce1126",EDM:"#ff4c00",FLA:"#c8102e",LAK:"#111111",MIN:"#154734",MTL:"#af1e2d",NSH:"#ffb81c",NJD:"#ce1126",NYI:"#00539b",NYR:"#0038a8",OTT:"#c52032",PHI:"#f74902",PIT:"#fcb514",SJS:"#006d75",SEA:"#001628",STL:"#002f87",TBL:"#002868",TOR:"#00205b",UTA:"#6cace4",VAN:"#00205b",VGK:"#b4975a",WSH:"#c8102e",WPG:"#041e42"};
-const vari=j=>VARIT[j]||"#1857d6";
 $("porssi").closest(".vieri").insertAdjacentHTML("beforebegin",kisa(D.porssi.slice(0,8).map(r=>({nimi:r[0],ala:r[1]+", "+r[3]+" maalia + "+r[4]+" syöttöä",kuva:D.kuvat[r[0]],osat:[r[3],r[4]],summa:r[5],vari:vari(r[1])}))));
 const klikattava=id=>D.pel.some(p=>p[8]==id)?' data-pelaaja="'+id+'"':"";
 const tulosLogo=(j,havio)=>havio?logo(j).replace("<img ",'<img class="havio" '):logo(j);
-$("yo").innerHTML=D.yo.pelit.map((g,i)=>'<div class="kortti avattava" data-nhlpeli="'+i+'" style="--v1:'+vari(g[0])+";--v2:"+vari(g[1])+'"><p>'+esc(D.paikat[D.yo.pvm+"|"+g[0]]||"")+'</p><div class="tulos luku">'+tulosLogo(g[0],g[2]<g[3])+"<span>"+g[2]+" - "+g[3]+"</span>"+tulosLogo(g[1],g[3]<g[2])+"</div>"+g[4].map(t=>'<div class="pelaaja"'+klikattava(t[0])+">"+kasvo(D.kuva[t[0]])+"<div><b>"+esc(t[1])+"</b><br>"+t[2]+"+"+t[3]+", "+t[4]+" laukausta</div></div>").join("")+"</div>").join("");
+$("yo").innerHTML=D.yo.pelit.map((g,i)=>'<div class="kortti avattava duo" data-nhlpeli="'+i+'" style="--v1:'+vari(g[0])+";--v2:"+vari(g[1])+'"><p>'+esc(D.paikat[D.yo.pvm+"|"+g[0]]||"")+'</p><div class="tulos luku">'+tulosLogo(g[0],g[2]<g[3])+"<span>"+g[2]+" - "+g[3]+"</span>"+tulosLogo(g[1],g[3]<g[2])+"</div>"+g[4].map(t=>'<div class="pelaaja"'+klikattava(t[0])+">"+kasvo(D.kuva[t[0]])+"<div><b>"+esc(t[1])+"</b><br>"+t[2]+"+"+t[3]+", "+t[4]+" laukausta</div></div>").join("")+"</div>").join("");
 $("suomi").innerHTML=D.suomi.filter(f=>f[3]==D.yo.pvm).map(f=>'<div class="kortti"><div class="pelaaja"'+klikattava(f[0])+">"+kasvo(D.kuva[f[0]])+"<div><h3>"+esc(f[1])+"</h3>"+logo(f[2])+" vs "+esc(f[4])+"</div></div><p>"+esc(f[5])+"</p></div>").join("")||"<p>Ei suomalaisia viime yön peleissä.</p>";
 document.addEventListener("click",e=>{
  const el=e.target.closest("[data-pelaaja]"); if(!el) return;
@@ -1390,10 +1434,11 @@ function nayta(){
 document.addEventListener("click",e=>{const n=e.target.closest("[data-o]"); if(n) location.hash=n.dataset.o;});
 window.onhashchange=nayta; nayta();
 function merkki(u){return u?'<img loading="lazy" alt="" src="'+esc(u).replace(/"/g,"&quot;")+'">':"";}
+const duovarit=(a,b)=>{const v=(valittuLiiga&&D.liigat[valittuLiiga-1].varit)||{}; return ' style="--v1:'+(v[a]||"var(--laji)")+";--v2:"+(v[b]||"var(--laji)")+'"';};
 const ottelukortti=g=>{
  const nimi=(n,l,havio)=>'<div class="puoli'+(havio?" hav":"")+'">'+merkki(l)+"<b>"+esc(n)+"</b></div>";
  const tekijat=i=>"<ul>"+((g[7]||[])[i]||[]).map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>";
- return '<div class="kortti'+(g[8]?' avattava" data-tulos="'+esc(g[0]+"|"+g[1]).replace(/"/g,"&quot;"):"")+'"><p>'+esc(aika(g[0])+(liigaNyt&&valittuLiiga&&(liigaNyt.paikat||{})[g[0]+"|"+g[1]]?" · "+liigaNyt.paikat[g[0]+"|"+g[1]]:""))+'</p><div class="peli">'+nimi(g[1],g[2],+g[3]<+g[6])
+ return '<div'+duovarit(g[1],g[4])+' class="kortti duo'+(g[8]?' avattava" data-tulos="'+esc(g[0]+"|"+g[1]).replace(/"/g,"&quot;"):"")+'"><p>'+esc(aika(g[0])+(liigaNyt&&valittuLiiga&&(liigaNyt.paikat||{})[g[0]+"|"+g[1]]?" · "+liigaNyt.paikat[g[0]+"|"+g[1]]:""))+'</p><div class="peli">'+nimi(g[1],g[2],+g[3]<+g[6])
   +'<div class="luku lukema">'+(g[3]===""?"–":esc(g[3])+" - "+esc(g[6]))+"</div>"+nimi(g[4],g[5],+g[6]<+g[3])
   +tekijat(0)+"<span></span>"+tekijat(1)+"</div></div>";
 };
@@ -1470,7 +1515,7 @@ function liigaHtml(l){
      return {nimi:n,logo:(l.logot||{})[n]||logo,vire:rivi?rivi[2]:"",sija:lohko?lohko[1].findIndex(x=>x[0]==n)+1:0};
     };
     const valittu=l.tulevat.find(g=>g[1]+"|"+g[4]==liigaPeli);
-    return l.tulevat.length?(valittu?otteluNakyma(l,valittu):"")+selite(l.nimi)+'<div class="kortit vs-lista">'+[...l.tulevat].sort((a,b)=>oma(b)-oma(a)).map(g=>'<div class="kortti" data-peli="'+att(g[1]+"|"+g[4])+'">'+vsKortti(joukkue(g[1],g[2]),joukkue(g[4],g[5]),aika(g[0])+((l.paikat||{})[g[0]+"|"+g[1]]?" · "+l.paikat[g[0]+"|"+g[1]]:"")+" · avaa vertailu")+"</div>").join("")+"</div>":"<p>Ei otteluita lähipäivinä.</p>";
+    return l.tulevat.length?(valittu?otteluNakyma(l,valittu):"")+selite(l.nimi)+'<div class="kortit vs-lista">'+[...l.tulevat].sort((a,b)=>oma(b)-oma(a)).map(g=>'<div class="kortti duo"'+duovarit(g[1],g[4])+' data-peli="'+att(g[1]+"|"+g[4])+'">'+vsKortti(joukkue(g[1],g[2]),joukkue(g[4],g[5]),aika(g[0])+((l.paikat||{})[g[0]+"|"+g[1]]?" · "+l.paikat[g[0]+"|"+g[1]]:"")+" · avaa vertailu")+"</div>").join("")+"</div>":"<p>Ei otteluita lähipäivinä.</p>";
   }],
   vertailu:["Vertailu",()=>joukkueet.length>1?valinta("va",0)+" "+valinta("vb",1)+'<div id="lvert" class="vertailu"></div>':"<p>Ei vertailutietoja.</p>"],
   sarja:["Sarjataulukko",()=>'<div class="rinnan">'+l.taulukot.map(([n,rivit])=>tbl(l.taulukot.length==1?"Sarjataulukko":esc(n.replace("Eastern Conference","Itäinen konferenssi").replace("Western Conference","Läntinen konferenssi")),otsikot,rivit.map(r=>[r[0],...r[3]]))).join("")+"</div>"],
@@ -1524,6 +1569,30 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("click",e=>{const b=e.target.closest("[data-liiga]"); if(b){valittuLiiga=+b.dataset.liiga; document.getElementById("seura").innerHTML=""; naytaLiiga();}});
 naytaLiiga();
+// Teeman valinta. Muistetaan tässä selaimessa.
+const TEEMAT=[["musta","Musta","#0b0d10"],["jaa","Jää","#eef3f8"],["areena","Areena","#14244d"],["nurmi","Nurmi","#12372a"]];
+let teema="musta";
+try{teema=localStorage.getItem("dc-teema")||"musta";}catch(x){}
+// NHL:n logoista on omat versiot vaalealle ja tummalle taustalle.
+function sovitaLogot(){
+ const v=teema=="jaa";
+ for(const k of document.querySelectorAll('img[src*="nhle.com/logos/nhl/svg/"]')){
+  if(k.closest(".duo .tulos,.liigat,.banneri")) continue;
+  const u=k.getAttribute("src"), uusi=u.replace(v?"_dark.svg":"_light.svg",v?"_light.svg":"_dark.svg");
+  if(uusi!=u) k.src=uusi;
+ }
+}
+function asetaTeema(t){
+ teema=TEEMAT.some(x=>x[0]==t)?t:"musta";
+ document.documentElement.dataset.teema=teema;
+ $("teemat").innerHTML=TEEMAT.map(([k,n,v])=>'<button data-vari="'+k+'" aria-pressed="'+(k==teema)+'"><i style="background:'+v+'"></i>'+n+"</button>").join("");
+ sovitaLogot();
+}
+$("teemanappi").onclick=()=>{$("teemat").hidden=!$("teemat").hidden; $("teemanappi").setAttribute("aria-expanded",!$("teemat").hidden);};
+$("teemat").addEventListener("click",e=>{const b=e.target.closest("[data-vari]"); if(!b) return;
+ asetaTeema(b.dataset.vari); try{localStorage.setItem("dc-teema",teema);}catch(x){}});
+asetaTeema(teema);
+new MutationObserver(sovitaLogot).observe(document.body,{childList:true,subtree:true});
 """
 
 # Pitkät seuranimet lyhennetään, jotta ne mahtuvat yhdelle riville puhelimellakin.
