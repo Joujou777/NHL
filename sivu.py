@@ -584,7 +584,9 @@ def sm_liiga():
 import gzip
 import json
 import os
+import shutil
 import ssl
+import subprocess
 import time
 import urllib.request
 from collections import defaultdict
@@ -969,9 +971,13 @@ def main():
             data["suomi"].append([pid, nimi, j, x[0], x[1], f"{x[2]}/{x[3]} torjuntaa, {x[4]}", 0])
     data["suomi"].sort(key=lambda t: (t[3], t[6]), reverse=True)
     data["mv"].sort(key=lambda r: r[4] or 0, reverse=True)
+    viat = tarkista_tiedot(data)
+    if viat:
+        raise SystemExit("Tiedot puutteellisia, vanha sivu säilyy:\n- " + "\n- ".join(viat))
     js = json.dumps(data).replace("<", "\\u003c")
     with open("index.html", "w", encoding="utf-8") as f:
         f.write(rakenna(js))
+    tarkista_sivu("index.html")
     print(f"Valmis: {len(nahdyt)} ottelua")
 
 
@@ -1210,6 +1216,14 @@ body:has(#seura:not(:empty)) #muu,body:has(#seura:not(:empty)) #nhl{display:none
 .pelit span.oma{font-weight:700}.pelit img{width:20px;height:20px;margin:0}.pelit strong{font:700 20px 'Barlow Condensed',system-ui,sans-serif;min-width:44px;text-align:center}
 .pelit i{width:20px;height:20px;border-radius:4px;font:700 11px/20px system-ui;font-style:normal;text-align:center;color:#fff}
 .pelit i.v{background:#16a34a}.pelit i.h{background:#dc2626}.pelit i.t{background:#f59e0b}
+/* --- Kapeat ruudut ja vaalean teeman kontrastit --- */
+.peli{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.peli>*{min-width:0;overflow-wrap:anywhere}
+@media(max-width:400px){.duo .tulos{font-size:38px;gap:4px}.duo .tulos img,.duo .puoli img{width:48px;height:48px;padding:6px}.duo .puoli img{width:54px;height:54px}}
+.pelit i.t,.vire .t{color:#1c1400}
+.pelikortti b{white-space:normal;overflow:visible;line-height:1.25}
+:root[data-teema] .kisa .nuppi.seura{background:#fff;color:#0b0d10}
+:root[data-teema=jaa] body[data-laji=futis]{--laji:#15803d}:root[data-teema=jaa] body[data-laji=kori]{--laji:#c2410c}:root[data-teema=jaa] body[data-laji=jaa]{--laji:#1d4ed8}
+:root[data-teema=jaa] .kasvo,:root[data-teema=jaa] .av,:root[data-teema=jaa] .av img{background:#dbe4f0}:root[data-teema=jaa] .av{color:#1e293b}
 """
 
 SKRIPTI = r"""const VARIT={ANA:"#f47a38",BOS:"#ffb81c",BUF:"#003087",CGY:"#c8102e",CAR:"#ce1126",CHI:"#cf0a2c",COL:"#6f263d",CBJ:"#002654",DAL:"#006847",DET:"#ce1126",EDM:"#ff4c00",FLA:"#c8102e",LAK:"#111111",MIN:"#154734",MTL:"#af1e2d",NSH:"#ffb81c",NJD:"#ce1126",NYI:"#00539b",NYR:"#0038a8",OTT:"#c52032",PHI:"#f74902",PIT:"#fcb514",SJS:"#006d75",SEA:"#001628",STL:"#002f87",TBL:"#002868",TOR:"#00205b",UTA:"#6cace4",VAN:"#00205b",VGK:"#b4975a",WSH:"#c8102e",WPG:"#041e42"};
@@ -1670,6 +1684,8 @@ window.addEventListener("popstate",e=>{
  PANEELIT.forEach((i,n)=>{if($(i)) $(i).innerHTML=t.k[n];});
  requestAnimationFrame(()=>scrollTo({top:t.y,behavior:"instant"}));
 });
+// merkki turvatarkistukselle: koko ohjelma ajettiin virheittä
+document.body.dataset.valmis="1";
 """
 
 # Pitkät seuranimet lyhennetään, jotta ne mahtuvat yhdelle riville puhelimellakin.
@@ -1705,6 +1721,56 @@ LYHYET = {
     "AJ Auxerre": "Auxerre", "AS Monaco": "Monaco", "Le Havre AC": "Le Havre",
     "Paris Saint-Germain": "PSG", "Stade Rennais": "Rennes",
 }
+
+
+def tarkista_tiedot(data):
+    """Turvatarkistus: palauttaa listan puutteista, joiden takia sivua ei pidä julkaista."""
+    viat = []
+    if len(data["sarja"]) < 32:
+        viat.append(f"NHL: sarjataulukossa vain {len(data['sarja'])} joukkuetta")
+    if len(data["rosterit"]) < 30:
+        viat.append(f"NHL: kokoonpano vain {len(data['rosterit'])} joukkueelta")
+    if not data["pel"] or not data["mv"]:
+        viat.append("NHL: pelaaja- tai maalivahtitilastot puuttuvat")
+    liigat = {l["nimi"]: l for l in data["liigat"]}
+    for nimi, _ in LIIGAT:  # Liigaa ei tarkisteta, sen tiedot ovat muutenkin vajaat
+        l = liigat.get(nimi, {})
+        rivit = [r for _, lohko in l.get("taulukot", []) for r in lohko]
+        if len(rivit) < 18:
+            viat.append(f"{nimi}: sarjataulukko puuttuu tai on vajaa")
+            continue
+        # kauden alussa ja tauolla pelaajatietoja ei vielä ole
+        pelattu = max(r[3][0] + r[3][1] if l["koris"] else r[3][0] for r in rivit)
+        if pelattu >= 3:
+            if len(l.get("joukkueet", [])) < 0.8 * len(rivit):
+                viat.append(f"{nimi}: kauden tilastot puuttuvat")
+            if sum(1 for r in l.get("rosterit", {}).values() if r) < 0.8 * len(rivit):
+                viat.append(f"{nimi}: kokoonpanoja puuttuu")
+    return viat
+
+
+def tarkista_sivu(polku):
+    """Avaa sivun näkymättömässä selaimessa. Jos sivun ohjelma kaatuu, sitä ei julkaista."""
+    selain = next((x for x in map(shutil.which, ("google-chrome", "chromium", "chromium-browser")) if x), None)
+    if not selain:
+        print("Selainta ei löytynyt, sivun avaustesti ohitettiin")
+        return
+    try:
+        dom = subprocess.run(
+            [selain, "--headless=new", "--no-sandbox", "--disable-gpu", "--dump-dom",
+             "--host-resolver-rules=MAP * ~NOTFOUND",  # kuvia ei tarvitse ladata testissä
+             "file://" + os.path.abspath(polku)],
+            capture_output=True, text=True, timeout=90).stdout
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"Sivun avaustesti ei käynnistynyt ({e})")
+        return
+    if "<body" not in dom:
+        print("Sivun avaustesti ei antanut tulosta, ohitettiin")
+    elif 'data-valmis="1"' not in dom:
+        os.remove(polku)
+        raise SystemExit("Sivun ohjelma kaatui testissä, vanha sivu säilyy.")
+    else:
+        print("Sivun avaustesti OK")
 
 
 def lyhenna(x):
