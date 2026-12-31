@@ -338,6 +338,10 @@ def espn_rosterit(polku, idt):
     return rosterit
 
 
+# Sarjan määräämät pistevähennykset, joita ESPN ei huomioi. Koskee vain mainittua kautta.
+PISTEVAHENNYKSET = {("Ligue 1", "Marseille", 2026): 1}
+
+
 def muut_liigat():
     """Tulokset, tulevat ottelut ja sarjataulukot ESPN:n avoimesta rajapinnasta."""
     liigat = []
@@ -418,6 +422,18 @@ def muut_liigat():
                                                         "pointDifferential", "points")])
                     rivit.append([r["team"]["displayName"], logot[0].get("href", ""),
                                   a.get("rank") or 999, luvut])
+                vahennetty = False
+                kausi_alkoi = date.today().year - (date.today().month < 7)
+                for r in rivit:
+                    pisteet = PISTEVAHENNYKSET.get((nimi, r[0], kausi_alkoi))
+                    # vähennetään vain, jos lähteen pisteet ovat yhä 3*voitot + tasapelit
+                    if pisteet and r[3][5] == 3 * r[3][1] + r[3][2]:
+                        r[3][5] -= pisteet
+                        vahennetty = True
+                if vahennetty:
+                    rivit.sort(key=lambda r: (-r[3][5], -r[3][4]))
+                    for sija, r in enumerate(rivit, 1):
+                        r[2] = sija
                 if liiga["koris"]:
                     rivit.sort(key=lambda r: r[3][2], reverse=True)
                 else:
