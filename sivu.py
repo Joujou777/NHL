@@ -1593,6 +1593,30 @@ $("teemat").addEventListener("click",e=>{const b=e.target.closest("[data-vari]")
  asetaTeema(b.dataset.vari); try{localStorage.setItem("dc-teema",teema);}catch(x){}});
 asetaTeema(teema);
 new MutationObserver(sovitaLogot).observe(document.body,{childList:true,subtree:true});
+// Selaimen Takaisin-nappi: jokainen avattu näkymä jää historiaan.
+const PANEELIT=["seura","yoavattu","tulos","lpelaaja"];
+const tila=()=>({l:valittuLiiga,s:liigaSivu,p:liigaPeli,t:liigaTulos,h:location.hash,o:$("ottelu").value,
+ k:PANEELIT.map(i=>$(i)?$(i).innerHTML:""),y:scrollY});
+const sama=(a,b)=>!!a&&JSON.stringify({...a,y:0})==JSON.stringify({...b,y:0});
+history.scrollRestoration="manual";
+history.replaceState(tila(),"");
+document.addEventListener("click",()=>{
+ const ennen=tila();
+ if(history.state) history.replaceState({...history.state,y:ennen.y},"");
+ setTimeout(()=>{
+  const nyt=tila();
+  if(!history.state) history.replaceState(nyt,"");  // välilehti teki jo uuden merkinnän
+  else if(!sama(ennen,nyt)) history.pushState(nyt,"");
+ },60);
+},true);
+window.addEventListener("popstate",e=>{
+ const t=e.state; if(!t) return;
+ valittuLiiga=t.l; liigaSivu=t.s; liigaPeli=t.p; liigaTulos=t.t;
+ naytaLiiga(); nayta();
+ if(t.o!==""){$("ottelu").value=t.o; valitseOttelu();}
+ PANEELIT.forEach((i,n)=>{if($(i)) $(i).innerHTML=t.k[n];});
+ requestAnimationFrame(()=>scrollTo({top:t.y,behavior:"instant"}));
+});
 """
 
 # Pitkät seuranimet lyhennetään, jotta ne mahtuvat yhdelle riville puhelimellakin.
