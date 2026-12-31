@@ -1192,6 +1192,24 @@ tr.pp td:first-child{position:sticky}
 :root[data-teema=nurmi] .liigat button[aria-pressed=true],:root[data-teema=nurmi] nav button[aria-pressed=true],:root[data-teema=nurmi] .valilehdet button[aria-pressed=true]{border-color:#d6f249}
 :root[data-teema=nurmi] #ala button[aria-pressed=true]{background:#d6f249;border-color:#d6f249;color:#0b261d}
 :root[data-teema=nurmi] .kisa .nuppi{background:#20503e}
+/* --- Joukkuesivu --- */
+body:has(#seura:not(:empty)) #muu,body:has(#seura:not(:empty)) #nhl{display:none}
+#seura h4{margin:16px 0 8px;font:700 18px 'Barlow Condensed',system-ui,sans-serif}#seura h4 span{color:var(--himmea);font-size:14px;margin-left:4px}
+.ryhma{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:8px}
+.pelikortti{display:flex;align-items:center;gap:12px;padding:10px;background:var(--kortti);border:1px solid var(--viiva);border-radius:10px;min-width:0}
+.pelikortti[data-nimi],.pelikortti[data-pelaaja]{cursor:pointer}.pelikortti[data-nimi]:hover,.pelikortti[data-pelaaja]:hover{border-color:var(--a)}
+.pelikortti .numero{flex:none;width:48px;text-align:center;font:700 30px 'Barlow Condensed',system-ui,sans-serif;color:var(--laji,var(--a))}
+.pelikortti .naama{flex:none;position:relative;width:48px;height:48px}
+.pelikortti .naama img{width:48px;height:48px;margin:0;border-radius:50%;object-fit:cover;object-position:top;background:var(--viiva)}
+.pelikortti .naama em{position:absolute;right:-6px;bottom:-4px;font:700 13px 'Barlow Condensed',system-ui,sans-serif;background:var(--teksti);color:var(--bg);border-radius:99px;padding:0 6px}
+.pelikortti .tieto{min-width:0}.pelikortti b,.pelikortti small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pelikortti small{color:var(--himmea);font-size:12px}
+.pelit{list-style:none;margin:0 0 18px;padding:0;background:var(--kortti);border:1px solid var(--viiva);border-radius:10px}
+.pelit li{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) 20px;gap:4px 8px;align-items:center;padding:10px;font-size:13px}
+.pelit li+li{border-top:1px solid var(--viiva)}.pelit time{grid-column:1/-1;color:var(--himmea);font-size:11px;text-align:center}
+.pelit li span{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;grid-column:auto}.pelit .koti{justify-content:flex-end;grid-column:1/3}
+.pelit span.oma{font-weight:700}.pelit img{width:20px;height:20px;margin:0}.pelit strong{font:700 20px 'Barlow Condensed',system-ui,sans-serif;min-width:44px;text-align:center}
+.pelit i{width:20px;height:20px;border-radius:4px;font:700 11px/20px system-ui;font-style:normal;text-align:center;color:#fff}
+.pelit i.v{background:#16a34a}.pelit i.h{background:#dc2626}.pelit i.t{background:#f59e0b}
 """
 
 SKRIPTI = r"""const VARIT={ANA:"#f47a38",BOS:"#ffb81c",BUF:"#003087",CGY:"#c8102e",CAR:"#ce1126",CHI:"#cf0a2c",COL:"#6f263d",CBJ:"#002654",DAL:"#006847",DET:"#ce1126",EDM:"#ff4c00",FLA:"#c8102e",LAK:"#111111",MIN:"#154734",MTL:"#af1e2d",NSH:"#ffb81c",NJD:"#ce1126",NYI:"#00539b",NYR:"#0038a8",OTT:"#c52032",PHI:"#f74902",PIT:"#fcb514",SJS:"#006d75",SEA:"#001628",STL:"#002f87",TBL:"#002868",TOR:"#00205b",UTA:"#6cace4",VAN:"#00205b",VGK:"#b4975a",WSH:"#c8102e",WPG:"#041e42"};
@@ -1227,30 +1245,65 @@ document.addEventListener("click",e=>{
  if(n){const g=D.yo.pelit[n.dataset.nhlpeli]; document.getElementById("yoavattu").innerHTML=peliNakyma(g[0],g[1],g[2]+" - "+g[3],g[5]); document.getElementById("yoavattu").scrollIntoView({behavior:"smooth"});}
 });
 const tietotaulu=(o,h,r)=>r.length?"<div><h3>"+o+'</h3><div class="vieri"><table><tr>'+h.map(x=>"<th>"+x+"</th>").join("")+"</tr>"+r.map(x=>"<tr>"+x.map(c=>"<td>"+esc(c)+"</td>").join("")+"</tr>").join("")+"</table></div></div>":"";
-function avaaSeura(nimi,logo,kentta,laatta,taulut){
+function avaaSeura(nimi,logo,kentta,laatta,ottelut,pelaajat){
  const k=document.getElementById("seura");
- k.innerHTML='<div class="raportti"><button class="sulje-peli sulje-seura">Sulje</button><div class="pelaaja">'+(logo?'<img alt="" style="width:64px;height:64px" src="'+esc(logo).replace(/"/g,"&quot;")+'">':"")+"<div><h2>"+esc(nimi)+"</h2><p>"+(kentta?"Kotikenttä: "+esc(kentta):"")+"</p></div></div>"+laatat(laatta)+'<div class="rinnan">'+taulut+"</div></div>";
+ k.innerHTML='<div class="raportti"><button class="sulje-peli sulje-seura">Sulje</button><div class="pelaaja">'+(logo?'<img alt="" style="width:64px;height:64px" src="'+esc(logo).replace(/"/g,"&quot;")+'">':"")+"<div><h2>"+esc(nimi)+"</h2><p>"+(kentta?"Kotikenttä: "+esc(kentta):"")+"</p></div></div>"+laatat(laatta)+'<div class="rinnan">'+ottelut+"</div>"+pelaajat+"</div>";
  k.scrollIntoView({behavior:"smooth"});
 }
-const kokoonpanoTaulu=r=>tietotaulu("Kokoonpano, kausi 2026–27",["Nro","Pelaaja","Paikka","Ikä"],[...(r||[])].sort((a,b)=>(+a[0]||999)-(+b[0]||999)));
+// Joukkuesivu: kokoonpano pelipaikoittain pelaajakortteina, ottelut riveinä.
+const PAIKAT={kiekko:[["Maalivahdit",p=>p=="G"],["Puolustajat",p=>p=="D"],["Hyökkääjät",p=>true]],
+ futis:[["Maalivahdit",p=>p=="G"],["Puolustajat",p=>p=="D"],["Keskikenttä",p=>p=="M"],["Hyökkääjät",p=>p=="F"],["Muut",p=>true]],
+ kori:[["Takamiehet",p=>p.endsWith("G")],["Laiturit",p=>p.endsWith("F")],["Sentterit",p=>p=="C"],["Muut",p=>true]]};
+// tiedot(nimi) palauttaa {kuva, lisa, attr}
+function kokoonpano(r,laji,tiedot){
+ if(!(r||[]).length) return "";
+ let jaljella=[...r].sort((a,b)=>(+a[0]||999)-(+b[0]||999)), h='<h3>Kokoonpano, kausi 2026–27</h3>';
+ for(const [otsikko,kuuluu] of PAIKAT[laji]){
+  const ryhma=jaljella.filter(p=>kuuluu(p[2]||"")); jaljella=jaljella.filter(p=>!ryhma.includes(p));
+  if(!ryhma.length) continue;
+  h+='<h4>'+otsikko+" <span>"+ryhma.length+'</span></h4><div class="ryhma">'+ryhma.map(([nro,nimi,paikka,ika])=>{
+   const t=tiedot(nimi), ala=[ika>0?ika+" v":"",t.lisa||""].filter(x=>x).join(" · ");
+   return '<div class="pelikortti"'+(t.attr||"")+">"+(t.kuva?'<span class="naama"><img loading="lazy" alt="" src="'+att(t.kuva)+'" onerror="this.parentNode.remove()"><em>'+esc(nro)+"</em></span>":'<span class="numero">'+esc(nro||"–")+"</span>")
+    +'<span class="tieto"><b>'+esc(nimi)+"</b><small>"+esc(ala)+"</small></span></div>";}).join("")+"</div>";
+ }
+ return h;
+}
+// rivit: [aika, koti, kotilogo, tulos, vieras, vieraslogo]
+function ottelulista(otsikko,rivit,oma){
+ if(!rivit.length) return "";
+ const logoKuva=u=>u?'<img loading="lazy" alt="" src="'+att(u)+'">':"";
+ return "<div><h3>"+otsikko+'</h3><ul class="pelit">'+rivit.map(([aika_,koti,kl,tulos,vieras,vl])=>{
+  let merkki_="";
+  if(tulos){const [k,v]=tulos.split("-").map(Number), m=k==v?"t":(k>v)==(koti==oma)?"v":"h"; merkki_='<i class="'+m+'">'+m.toUpperCase()+"</i>";}
+  return "<li><time>"+esc(aika_)+'</time><span class="koti'+(koti==oma?" oma":"")+'">'+esc(koti)+logoKuva(kl)+"</span><strong>"+esc(tulos||"–")+'</strong><span class="'+(vieras==oma?"oma":"")+'">'+logoKuva(vl)+esc(vieras)+"</span>"+(merkki_||"<i></i>")+"</li>";}).join("")+"</ul></div>";
+}
 function nhlSeura(j){
  const t=D.sarja.find(x=>x.j==j)||{}, v=D.j[j], e=D.erikois.find(x=>x[0]==j)||[], p=D.jaahyt.find(x=>x[0]==j)||[];
- avaaSeura(j,"https://assets.nhle.com/logos/nhl/svg/"+j+"_dark.svg",D.kentat[j],
+ const lg=n=>"https://assets.nhle.com/logos/nhl/svg/"+n+"_dark.svg";
+ const tiedot=nimi=>{
+  const lyhyt=nimi[0]+". "+nimi.slice(nimi.indexOf(" ")+1);
+  const k=D.pel.find(x=>x[1]==j&&x[0]==lyhyt), m=D.mv.find(x=>x[1]==j&&x[0]==lyhyt);
+  return {kuva:D.kuvat[nimi]||D.kuvat[lyhyt],lisa:m?m[2]+" ott · "+(+m[4]).toFixed(1)+" %":k?k[2]+" ott · "+Math.round(k[4]*k[2])+" p":"",attr:k?' data-pelaaja="'+k[8]+'"':""};
+ };
+ avaaSeura(j,lg(j),D.kentat[j],
   [["Pisteet",t.points],["V-H-JA",t.wins+"-"+t.losses+"-"+t.otLosses],["Koti",t.homeWins+"-"+t.homeLosses+"-"+t.homeOtLosses],["Vieras",t.roadWins+"-"+t.roadLosses+"-"+t.roadOtLosses],["Maalit / ott (10)",v.tm],["Päästetyt / ott",v.pm],["Laukaukset / ott",v.l],["Ylivoima-%",e[1]??"-"],["Alivoima-%",e[2]??"-"],["Jäähymin. / ott",p[2]??"-"]],
-  kokoonpanoTaulu(D.rosterit[j])+tietotaulu("Viime ottelut",["Päivä","Koti","Tulos","Vieras"],D.tulokset.filter(x=>x[1]==j||x[2]==j).slice(-10).reverse().map(x=>[x[0].split("-").reverse().join("."),x[1],x[3]+"-"+x[4],x[2]]))
-  +tietotaulu("Pelaajat",["Pelaaja","Ottelut","Lauk/ott","Pisteet / ott"],D.pel.filter(x=>x[1]==j).sort((a,b)=>b[4]-a[4]).map(x=>[x[0],x[2],x[3],x[4]]))
-  +tietotaulu("Maalivahdit",["Maalivahti","Ottelut","Torj-%","PM / 60"],D.mv.filter(x=>x[1]==j).map(x=>[x[0],x[2],x[4],x[5]])));
+  ottelulista("Viime ottelut",D.tulokset.filter(x=>x[1]==j||x[2]==j).slice(-5).reverse().map(x=>[x[0].split("-").reverse().slice(0,2).map(Number).join(".")+".",x[1],lg(x[1]),x[3]+"-"+x[4],x[2],lg(x[2])]),j),
+  kokoonpano(D.rosterit[j],"kiekko",tiedot));
 }
 function liigaSeura(l,n){
- const x=(l.joukkueet||[]).find(r=>r[0]==n)||[], k=((l.kuri||{}).j||[]).find(r=>r[0]==n);
- const pelaajat=Object.entries(l.pj||{}).filter(([m,j])=>j==n).map(([m])=>[m,((l.lokit||{})[m]||[]).length]);
- const pelit=lista=>lista.filter(g=>g[1]==n||g[4]==n).map(g=>[aika(g[0]),g[1],g[3]===""||!lista.tulos?"–":g[3]+"-"+g[6],g[4]]);
- const tulokset=l.tulokset.slice(); tulokset.tulos=true;
- avaaSeura(n,(l.logot||{})[n],(l.kentat||{})[n],
+ const x=(l.joukkueet||[]).find(r=>r[0]==n)||[], k=((l.kuri||{}).j||[]).find(r=>r[0]==n), lg=m=>(l.logot||{})[m]||"";
+ const tiedot=nimi=>{
+  const loki=(l.lokit||{})[nimi];
+  return {kuva:l.koris?pieni((l.kuvat||{})[nimi]):"",lisa:!l.koris&&loki&&(l.pj||{})[nimi]==n?loki.length+" ott":"",attr:loki?' data-nimi="'+att(nimi)+'"':""};
+ };
+ const pelit=(lista,pelattu)=>lista.filter(g=>g[1]==n||g[4]==n).map(g=>[aika(g[0]),g[1],lg(g[1])||g[2],pelattu?g[3]+"-"+g[6]:"",g[4],lg(g[4])||g[5]]);
+ avaaSeura(n,lg(n),(l.kentat||{})[n],
   [["Ottelut",x[1]??"-"],["Tehdyt / ott",x[3]??"-"],["Päästetyt / ott",x[4]??"-"],["Kotisaldo",x[5]??"-"],["Vierassaldo",x[6]??"-"],...(x[7]!==undefined?[["Nollapelit",x[7]]]:[]),...(k?[[l.koris?"Virheet / ott":l.kiekko?"Jäähymin. / ott":"Kortit / ott",k[k.length-1]]]:[])],
-  kokoonpanoTaulu((l.rosterit||{})[n])+tietotaulu("Viime ottelut",["Aika","Koti","Tulos","Vieras"],pelit(tulokset))+tietotaulu("Tulevat ottelut",["Aika","Koti","","Vieras"],pelit(l.tulevat))
-  +tietotaulu("Pelatut ottelut",["Pelaaja","Ottelut"],pelaajat.sort((a,b)=>b[1]-a[1])));
+  ottelulista("Viime ottelut",pelit(l.tulokset,true),n)+ottelulista("Tulevat ottelut",pelit(l.tulevat),n),
+  kokoonpano((l.rosterit||{})[n],l.koris?"kori":l.kiekko?"kiekko":"futis",tiedot));
 }
+// Kun joukkuesivulta avataan pelaaja, joukkuesivu suljetaan.
+document.addEventListener("click",e=>{if(e.target.closest("#seura [data-pelaaja],#seura [data-nimi]")) setTimeout(()=>$("seura").innerHTML="",0);});
 document.addEventListener("click",e=>{
  if(e.target.closest(".sulje-seura")){document.getElementById("seura").innerHTML="";return;}
  const l=e.target.closest("[data-joukkue]");
