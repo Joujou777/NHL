@@ -103,7 +103,10 @@ def kauden_ottelut(polku):
     vuosi = date.today().year - (date.today().month < 7)
     ottelut = kuukaudet(polku, date(vuosi, 7, 1), date.today())
     pelatut = [t for t in ottelut if t["status"]["type"].get("completed")
-               and t.get("season", {}).get("slug") != "preseason"]
+               and t.get("season", {}).get("slug") != "preseason"
+               # NBA Cupin finaali ei kuulu runkosarjan tilastoihin
+               and not any(n.get("headline") == "NBA Cup Championship"
+                           for n in t["competitions"][0].get("notes", []))]
     print(f"  kaudelta {len(pelatut)} pelattua ottelua")
     return sorted(pelatut, key=lambda t: t["date"])
 
@@ -835,6 +838,8 @@ def main():
                         (oma["score"], toinen["score"], oma["sog"], toinen["sog"]))
                     tiedot = box["playerByGameStats"][puoli]
                     for p in tiedot["forwards"] + tiedot["defense"]:
+                        if not sekunnit(p.get("toi", "0:00")):
+                            continue
                         r = pelaajat.setdefault(
                             p["playerId"], [p["name"]["default"], "", 0, 0])
                         r[1] = oma["abbrev"]
