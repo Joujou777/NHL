@@ -587,7 +587,7 @@ from datetime import date, timedelta
 
 
 API = "https://api-web.nhle.com/v1"
-PAIVIA = 90
+PAIVIA = 250  # varalla, jos kauden alkupäivää ei saada
 MIN_PELIT = 10
 KANSIO = os.path.dirname(os.path.abspath(__file__))
 SIVUSTO = "DataCorner"   # sivuston nimi, vaihda tähän
@@ -781,6 +781,16 @@ def pisteporssi(joukkueet):
     return sorted(pelaajat, key=lambda r: (r[5], r[3]), reverse=True)[:30]
 
 
+def kauden_paivat():
+    """Montako päivää NHL-kauden alusta on kulunut, jotta yhtään ottelua ei jää pois."""
+    try:
+        alku = hae("/standings-season")["seasons"][-1]["standingsStart"]
+        return max((date.today() - date.fromisoformat(alku)).days, 0)
+    except Exception as e:
+        print(f"Kauden alkupäivän haku epäonnistui ({e})")
+        return PAIVIA
+
+
 def main():
     joukkueet = defaultdict(list)  # (tehdyt, päästetyt, omat lauk., vast. lauk.)
     pelaajat = {}                  # id -> [nimi, joukkue, pelit, laukaukset]
@@ -799,7 +809,7 @@ def main():
     lisa = defaultdict(lambda: [0] * 9)  # +/-, jäähyt, taklaukset, blokit, riistot, menetykset, vaihdot, aloitus-%, pelit joissa aloituksia
     kartta = defaultdict(list)
 
-    for i in range(PAIVIA, -1, -1):
+    for i in range(kauden_paivat(), -1, -1):
         pvm = (date.today() - timedelta(days=i)).isoformat()
         if i % 10 == 0:
             print(f"Haetaan... {pvm} ({len(nahdyt)} ottelua)", flush=True)
