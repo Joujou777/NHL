@@ -1282,9 +1282,9 @@ body:has(#seura:not(:empty)) #muu,body:has(#seura:not(:empty)) #nhl{display:none
 @media(prefers-reduced-motion:reduce){.pallo{animation:none}}
 .kopioi{background:none;border:1px solid var(--viiva);border-radius:99px;padding:6px 12px;color:var(--himmea);font-size:12px;font-weight:600;cursor:pointer;margin:0 6px 6px 0}
 /* --- Sarjan nimi isona keskellä palkkia; logo pysyy vasemmalla --- */
-.banneri{justify-content:center;min-height:130px;max-width:640px;margin-left:auto;margin-right:auto;padding-top:18px;padding-bottom:18px}.banneri>img{position:absolute;left:24px;top:50%;transform:translateY(-50%);z-index:1}
+.banneri{justify-content:center;min-height:116px;max-width:760px;margin-left:auto;margin-right:auto;padding-top:18px;padding-bottom:18px}.banneri>img{position:absolute;left:24px;top:50%;transform:translateY(-50%);z-index:1}
 .banneri>div{position:relative;z-index:1;text-align:center;padding:0 80px}
-.banneri h2{margin:0;font-size:72px;line-height:1;text-transform:uppercase;letter-spacing:4px}
+.banneri h2{margin:0;font-size:64px;line-height:1;text-transform:uppercase;letter-spacing:4px}
 @media(max-width:600px){.banneri{min-height:110px;padding:14px 10px}.banneri>img{left:10px;width:40px;height:40px}.banneri>div{padding:0 46px}.banneri h2{font-size:min(44px,9.4vw);letter-spacing:1px}}
 """
 
