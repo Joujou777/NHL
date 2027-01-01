@@ -1938,11 +1938,11 @@ function tanaanHtml(){
  const tieto=liveHaettu?"Tulokset päivitetty "+new Date(liveHaettu).toLocaleTimeString("fi-FI",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+(liveVirhe?" · osa hauista epäonnistui":"")
   :liveVirhe?"Live-tuloksia ei saatu haettua. Näytetään otteluohjelma.":"Haetaan live-tuloksia…";
  const nosto=nostot();
- return paaottelu(kaikki)+nosto.tahti+'<p class="vihje">'+tieto+"</p>"+(suosikit.length?"":'<p class="vihje">Avaa joukkueen sivu ja paina tähteä, niin sen ottelut näkyvät tässä ylimpänä.</p>')
+ return paaottelu(kaikki)+'<p class="vihje">'+tieto+"</p>"+(suosikit.length?"":'<p class="vihje">Avaa joukkueen sivu ja paina tähteä, niin sen ottelut näkyvät tässä ylimpänä.</p>')
   +(live.length?osio('<i class="pallo"></i>Käynnissä nyt',live.map(([s,p])=>rivi(s,p,true)).join("")):"")
   +(omat.length?osio("★ Omat joukkueet",omat.map(([s,p])=>rivi(s,p,true)).join("")):"")
   +(tulevat_?'<div class="tanaan-sarjat">'+tulevat_+"</div>":live.length?"":"<p>Ei tulevia otteluita lähituntien aikana.</p>")
-  +(paattyneet?'<details class="paattyneet"><summary>Päättyneet ottelut ('+paattyneet+')</summary><div class="tanaan-sarjat">'+ryhmat(p=>p.tila=="post")+"</div></details>":"")+nosto.suomi;
+  +(paattyneet?'<details class="paattyneet"><summary>Päättyneet ottelut ('+paattyneet+')</summary><div class="tanaan-sarjat">'+ryhmat(p=>p.tila=="post")+"</div></details>":"")+nosto.tahti+nosto.suomi;
 }
 function piirraTanaan(){
  if(valittuLiiga>=0) return;
