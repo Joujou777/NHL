@@ -1013,7 +1013,7 @@ POHJA = r"""<!doctype html><html lang="fi"><head><meta charset="utf-8">
 <section id="tietoa" class="sivupaneeli" hidden>
 <h3>Mikä DataCorner on?</h3><p>Urheilutilastosivu: tulokset, tulevat ottelut, sarjataulukot ja pelaajatilastot yhdessä paikassa.</p>
 <h3>Mistä tiedot tulevat?</h3><p>NHL:n avoimesta rajapinnasta, ESPN:stä ja liiga.fi-sivustolta. Sivu päivittyy automaattisesti useita kertoja päivässä, ja Tänään-sivun tulokset haetaan suoraan pelien aikana. Viimeisin päivitys: <b id="paivitetty"></b>.</p>
-<h3>Näin käytät</h3><ul><li>Klikkaa Tänään-sivulla ottelua: tulevasta avautuu vertailu, käynnissä olevasta ja päättyneestä ottelun tiedot.</li><li>Avaa joukkueen sivu ja paina tähteä, niin sen ottelut näkyvät ylimpänä.</li><li>Puhelimella voit siirtyä sivulta ja sarjasta toiseen pyyhkäisemällä sormella sivusuunnassa.</li><li>Kopioi linkki -painikkeella voit jakaa näkymän kaverille.</li></ul>
+<h3>Näin käytät</h3><ul><li>Klikkaa Tänään-sivulla ottelua: tulevasta avautuu vertailu, käynnissä olevasta ja päättyneestä ottelun tiedot.</li><li>Avaa joukkueen sivu ja paina tähteä, niin sen ottelut näkyvät ylimpänä.</li><li>Puhelimella: pyyhkäise sarjan nimipalkkia vaihtaaksesi sarjaa, ja sen alapuolelta vaihtaaksesi välilehteä.</li><li>Kopioi linkki -painikkeella voit jakaa näkymän kaverille.</li></ul>
 <p class="vihje">DataCorner on harrastusprojekti, eikä se ole sarjojen tai seurojen virallinen palvelu.</p>
 </section>
 <section id="asetukset" class="sivupaneeli" hidden>
@@ -2035,28 +2035,30 @@ $("omatsuosikit").addEventListener("click",e=>{
  piirraOttelut(); valitseOttelu(); naytaLiiga(); piirraAsetukset();
 });
 
-// Puhelimella sormen pyyhkäisy siirtää seuraavalle tai edelliselle sivulle:
-// ensin sarjan välilehdet läpi, sitten viereiseen sarjaan.
+// Puhelimella pyyhkäisy sarjan nimipalkin päältä vaihtaa sarjaa, muualta sarjan välilehteä.
+// Tänään-sivulla välilehtiä ei ole, joten siellä pyyhkäisy vaihtaa aina sarjaa.
 const paavalilehdet=()=>{const n=[...document.querySelectorAll("#paa,nav.paa")].find(x=>x.offsetParent); return n?[...n.querySelectorAll("button")]:[];};
-function siirrySivu(suunta){
- const lehdet=paavalilehdet(), nyt=lehdet.findIndex(b=>b.getAttribute("aria-pressed")=="true");
- let kohde=nyt>=0?lehdet[nyt+suunta]:null;
- if(kohde) kohde.click();
- else{
-  const sarjat=[...$("liigat").querySelectorAll("button")], i=sarjat.findIndex(b=>b.getAttribute("aria-pressed")=="true");
+const valittuNro=napit=>napit.findIndex(b=>b.getAttribute("aria-pressed")=="true");
+function siirrySivu(suunta,liiga){
+ const lehdet=paavalilehdet(), nyt=valittuNro(lehdet);
+ if(!liiga){
+  if(!lehdet[nyt+suunta]) return;
+  lehdet[nyt+suunta].click();
+ } else {
+  const sarjat=[...$("liigat").querySelectorAll("button")], i=valittuNro(sarjat);
   if(!sarjat[i+suunta]) return;
   sarjat[i+suunta].click();
-  const avaa=(yritys)=>{const l=paavalilehdet();
-   if(l.length) l[suunta>0?0:l.length-1].click();
+  // sama välilehti pysyy auki myös uudessa sarjassa
+  const avaa=yritys=>{const l=paavalilehdet();
+   if(l.length){if(l[nyt]) l[nyt].click();}
    else if(yritys<20&&valittuLiiga>=0) setTimeout(()=>avaa(yritys+1),100); // sarjan tiedot latautuvat vielä
   };
-  avaa(0);
+  if(nyt>=0) avaa(0);
+  const valittu=$("liigat").querySelector('[aria-pressed="true"]');
+  if(valittu) $("liigat").scrollTo({left:valittu.offsetLeft-$("liigat").offsetLeft-($("liigat").clientWidth-valittu.clientWidth)/2,behavior:"smooth"});
  }
- const valittu=$("liigat").querySelector('[aria-pressed="true"]');
- if(valittu) $("liigat").scrollTo({left:valittu.offsetLeft-$("liigat").offsetLeft-($("liigat").clientWidth-valittu.clientWidth)/2,behavior:"smooth"});
- if($("liigat").getBoundingClientRect().top<0) $("liigat").scrollIntoView();
- const alue=valittuLiiga==0?$("nhl"):$("muu");
- if(!matchMedia("(prefers-reduced-motion:reduce)").matches) alue.animate?.([{transform:"translateX("+suunta*48+"px)"},{transform:"none"}],{duration:180,easing:"ease-out"});
+ if(!liiga&&$("liigat").getBoundingClientRect().top<0) $("liigat").scrollIntoView();
+ if(!matchMedia("(prefers-reduced-motion:reduce)").matches) sisalto().animate?.([{transform:"translateX("+suunta*48+"px)"},{transform:"none"}],{duration:180,easing:"ease-out"});
 }
 // sivulle vieritettävien kohtien (esim. leveät taulukot) päällä pyyhkäisy vierittää niitä, ei vaihda sivua
 function vierittyySivulle(el){
@@ -2066,11 +2068,9 @@ function vierittyySivulle(el){
 }
 let veto=null;
 const sisalto=()=>valittuLiiga==0?$("nhl"):$("muu");
-function voiSiirtya(suunta){
- const lehdet=paavalilehdet(), nyt=lehdet.findIndex(b=>b.getAttribute("aria-pressed")=="true");
- if(nyt>=0&&lehdet[nyt+suunta]) return true;
- const sarjat=[...$("liigat").querySelectorAll("button")];
- return !!sarjat[sarjat.findIndex(b=>b.getAttribute("aria-pressed")=="true")+suunta];
+function voiSiirtya(suunta,liiga){
+ const napit=liiga?[...$("liigat").querySelectorAll("button")]:paavalilehdet();
+ return !!napit[valittuNro(napit)+suunta];
 }
 function palauta(v){
  if(!v||!v.alue) return;
@@ -2081,7 +2081,7 @@ document.addEventListener("touchstart",e=>{
  const t=e.touches[0];
  // ruudun reunat jätetään selaimen omalle takaisin-eleelle
  veto=e.touches.length==1&&t.clientX>20&&t.clientX<innerWidth-20&&!e.target.closest("input,select,textarea,#liigat,.sivupaneeli")&&!vierittyySivulle(e.target)&&!(window.visualViewport?.scale>1.05)
-  ?{x:t.clientX,y:t.clientY,aika:Date.now(),dx:0,alue:null}:null;
+  ?{x:t.clientX,y:t.clientY,aika:Date.now(),dx:0,alue:null,liiga:!!e.target.closest("#banneri")||!paavalilehdet().length}:null;
 },{passive:true});
 document.addEventListener("touchmove",e=>{
  if(!veto) return;
@@ -2091,11 +2091,11 @@ document.addEventListener("touchmove",e=>{
   const vaaka=Math.abs(dx)>=Math.abs(dy)*.8;
   if(Math.abs(dx)<10&&Math.abs(dy)<10){if(vaaka&&Math.abs(dx)>3&&e.cancelable) e.preventDefault(); return;}
   if(!vaaka){veto=null; return;}
-  veto.alue=sisalto();
+  veto.alue=veto.liiga&&e.target.closest("#banneri")?$("banneri"):sisalto();
  }
  if(e.cancelable) e.preventDefault();
  veto.dx=dx;
- veto.alue.style.transform="translate3d("+(voiSiirtya(dx<0?1:-1)?dx:dx/5)+"px,0,0)";
+ veto.alue.style.transform="translate3d("+(voiSiirtya(dx<0?1:-1,veto.liiga)?dx:dx/5)+"px,0,0)";
 },{passive:false});
 document.addEventListener("touchcancel",()=>{palauta(veto); veto=null;},{passive:true});
 document.addEventListener("touchend",()=>{
@@ -2103,7 +2103,7 @@ document.addEventListener("touchend",()=>{
  if(!v||!v.alue) return;
  const matka=Math.abs(v.dx), suunta=v.dx<0?1:-1;
  // riittää joko selvä veto tai lyhyt nopea näpäytys
- if((matka>50||(matka>20&&matka/(Date.now()-v.aika)>.25))&&voiSiirtya(suunta)){v.alue.style.transform=""; siirrySivu(suunta);}
+ if((matka>50||(matka>20&&matka/(Date.now()-v.aika)>.25))&&voiSiirtya(suunta,v.liiga)){v.alue.style.transform=""; siirrySivu(suunta,v.liiga);}
  else palauta(v);
 },{passive:true});
 
