@@ -1102,6 +1102,7 @@ img{width:24px;height:24px;object-fit:contain;vertical-align:middle;margin-right
 select,input{padding:9px 10px;background:var(--kortti);border:1px solid var(--viiva);border-radius:6px}
 select{width:49%}#ottelu{display:none}input{width:100%;margin-bottom:12px}
 #vert,.vertailu{background:var(--kortti);border:1px solid var(--viiva);border-radius:6px;padding:16px;margin:12px 0}
+.parivaljakko{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}.parivaljakko img{display:block;width:72px;height:72px;margin:0 auto 8px;padding:8px;box-sizing:border-box;object-fit:contain;background:#fff;border-radius:10px}.parivaljakko b{font-size:16px}
 .paa{display:flex;justify-content:space-between;font-size:28px}.paa img{width:48px;height:48px}
 .mitta{display:grid;grid-template-columns:52px 1fr 1fr 52px;gap:4px 3px;align-items:center;margin-top:12px}
 .mitta span{grid-column:1/-1;text-align:center;color:var(--himmea);font-size:11px;text-transform:uppercase;letter-spacing:1px}
@@ -1506,7 +1507,7 @@ taulu("joukkueet",[["Joukkue","Voitot","PM","Vast. lauk"],...[...nimet].sort((a,
 taulu("vahdit",[["Maalivahti","Joukkue","Ott","V","Torj-%","PM/60 min","NP"],...D.mv.filter(m=>m[2]>=5).map(m=>m.slice(0,7))]);
 taulu("porssi",[["Pelaaja","Joukkue","O","M","S","P"],...D.porssi],5);
 const liiga=(otsikko,lista)=>"<div>"+lohko(otsikko,[["Joukkue","O","V","H","JA","P"],...lista.map(t=>[t.j,t.gamesPlayed,t.wins,t.losses,t.otLosses,t.points])])+"</div>";
-$("sarja").innerHTML=[...new Set(D.sarja.map(t=>t.conferenceName))].map(k=>liiga(k,D.sarja.filter(t=>t.conferenceName==k).sort((a,b)=>b.points-a.points||a.gamesPlayed-b.gamesPlayed))).join("")||"Sarjataulukkoa ei saatu haettua.";
+$("sarja").innerHTML=[...new Set(D.sarja.map(t=>t.conferenceName))].map(k=>liiga({Eastern:"Itäinen konferenssi",Western:"Läntinen konferenssi"}[k]||k,D.sarja.filter(t=>t.conferenceName==k).sort((a,b)=>b.points-a.points||a.gamesPlayed-b.gamesPlayed))).join("")||"Sarjataulukkoa ei saatu haettua.";
 function parhaat(id,e){
  const pros=t=>t[e+"GamesPlayed"]?t[e+"Points"]/(2*t[e+"GamesPlayed"]):0;
  taulu(id,[["Joukkue","O","V","H","JA","P","P-%"],...[...D.sarja].sort((a,b)=>pros(b)-pros(a)).map(t=>[t.j,t[e+"GamesPlayed"],t[e+"Wins"],t[e+"Losses"],t[e+"OtLosses"],t[e+"Points"],(100*pros(t)).toFixed(1)])]);
@@ -1632,8 +1633,8 @@ function kisa(rivit){
 }
 function liigaKisa(l){
  const vari=l.koris?"#f97316":"#22c55e";
- if(l.pelaajat) return "<h3>Pisteet per ottelu, kärki</h3>"+kisa(l.pelaajat[0].slice(0,8).map(r=>({nimi:r[0],ala:r[1]+", "+r[2]+" ottelua",kuva:pieni((l.kuvat||{})[r[0]]),osat:[r[3]],summa:r[3],vari})));
- if(l.porssi&&l.porssi.length) return "<h3>Maalikuninkuuden kärki</h3>"+kisa(l.porssi.slice(0,8).map(r=>({nimi:r[0],ala:r[1],kuva:(l.logot||{})[r[1]],seura:true,osat:[r[2]],summa:r[2],vari})));
+ if(l.pelaajat) return "<h3>Pisteet per ottelu, kärki</h3>"+kisa(l.pelaajat[0].map(r=>({nimi:r[0],ala:r[1]+", "+r[2]+" ottelua",kuva:pieni((l.kuvat||{})[r[0]]),osat:[r[3]],summa:r[3],vari})));
+ if(l.porssi&&l.porssi.length) return "<h3>Maalikuninkuuden kärki</h3>"+kisa(l.porssi.map(r=>({nimi:r[0],ala:r[1],kuva:(l.logot||{})[r[1]],seura:true,osat:[r[2]],summa:r[2],vari})));
  return "";
 }
 let liigaNyt=null, liigaSivu="tulokset";
@@ -1692,10 +1693,9 @@ function liigaHtml(l){
   vertailu:["Vertailu",()=>joukkueet.length>1?valinta("va",0)+" "+valinta("vb",1)+'<div id="lvert" class="vertailu"></div>':"<p>Ei vertailutietoja.</p>"],
   sarja:["Sarjataulukko",()=>'<div class="rinnan">'+l.taulukot.map(([n,rivit])=>tbl(l.taulukot.length==1?"Sarjataulukko":esc(n.replace("Eastern Conference","Itäinen konferenssi").replace("Western Conference","Läntinen konferenssi")),otsikot,rivit.map(r=>[r[0],...r[3]]))).join("")+"</div>"],
   pelaajat:["Pelaajatilastot",()=>{let h="";
-    if(l.pelaajat) h='<div class="rinnan">'+["Pisteet","Levypallot","Syötöt"].map((o,i)=>tbl(o,["Pelaaja","Joukkue","O","P","LP","S"],l.pelaajat[i])).join("")+"</div>";
+    if(l.pelaajat) h='<div class="rinnan">'+["Levypallot","Syötöt"].map((o,i)=>tbl(o,["Pelaaja","Joukkue","O","P","LP","S"],l.pelaajat[i+1])).join("")+"</div>";
     else if(l.pisteet&&l.pisteet.length) h=tbl("Pistepörssi",["Pelaaja","Joukkue","M","S","P"],l.pisteet);
-    else if(l.porssi&&l.porssi.length) h=tbl("Maalipörssi",["Pelaaja","Joukkue","Maalit"],l.porssi);
-    return liigaKisa(l)+(h||"<p>Ei pelaajatilastoja.</p>");}],
+    return liigaKisa(l)+h||"<p>Ei pelaajatilastoja.</p>";}],
   joukkueet:["Joukkuetilastot",()=>l.joukkueet&&l.joukkueet.length?tbl("Kausi (vire: uusin oikealla)",["Joukkue","O","Vire","Tehdyt","Päästetyt","Kotona","Vieraissa",...(l.koris?[]:["Nollapelit"])],l.joukkueet):"<p>Ei tietoja.</p>"],
   kuri:[l.kiekko?"Jäähyt":l.koris?"Virheet":"Kortit ja rikkeet",()=>l.kuri?'<div class="rinnan">'+tbl("Joukkueet",l.kuri.jh,l.kuri.j)+(l.kuri.p.length?tbl("Pelaajat",l.kuri.ph,l.kuri.p):"")+"</div>":"<p>Tietoja ei ole saatavilla.</p>"],
   suosikit:["Suosikit",()=>'<p>Valittujen joukkueiden ottelut näytetään ensimmäisinä.</p><div class="valitsin">'+joukkueet.map(n=>'<button data-tahti="'+att(l.nimi+":"+n)+'" aria-pressed="'+suosikit.includes(l.nimi+":"+n)+'">'+tlogo(n)+esc(n)+"</button>").join("")+"</div>"]};
@@ -1960,7 +1960,8 @@ function vertaaLiigassa(){
  const voitot=r=>[...r[2]].filter(m=>m.toUpperCase()=="V").length;
  const rivi=(nimi,p,q,pieni)=>{const m=Math.max(p,q)||1, h=(a,b)=>a!=b&&(a>b)!=!!pieni?' class="paras"':"";
   return '<div class="mitta"><span>'+nimi+"</span><b"+h(p,q)+">"+p+'</b><u><i style="width:'+100*p/m+'%"></i></u><u><i style="width:'+100*q/m+'%"></i></u><b'+h(q,p)+">"+q+"</b></div>";};
- $("lvert").innerHTML=rivi("Voitot (5 viime)",voitot(x),voitot(y))+rivi("Tehdyt / ottelu",x[3],y[3])+rivi("Päästetyt / ottelu",x[4],y[4],1);
+ const puoli=r=>"<div>"+merkki((l.logot||{})[r[0]])+"<b>"+esc(r[0])+"</b></div>";
+ $("lvert").innerHTML='<div class="parivaljakko">'+puoli(x)+puoli(y)+"</div>"+rivi("Voitot (5 viime)",voitot(x),voitot(y))+rivi("Tehdyt / ottelu",x[3],y[3])+rivi("Päästetyt / ottelu",x[4],y[4],1);
 }
 document.addEventListener("change",e=>{if(e.target.id=="va"||e.target.id=="vb") vertaaLiigassa();});
 document.addEventListener("click",e=>{
