@@ -22,7 +22,7 @@ jobs:
           path: valimuisti
           key: ottelut-${{ github.run_id }}
           restore-keys: ottelut-
-      - run: python3 sivu.py && mkdir public && mv index.html public/
+      - run: python3 sivu.py && mkdir public && mv index.html data public/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
