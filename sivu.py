@@ -1829,7 +1829,13 @@ document.addEventListener("click",e=>{
  valittuLiiga=+i;
  if(+i){liigaSivu=loppu?"tulokset":"ottelut"; liigaPeli=koti+"|"+vieras; naytaLiiga();}
  else{history.pushState(null,"",loppu?"#yo":"#ottelut"); nayta(); naytaLiiga();
-  const k=tulevat.findIndex(o=>Date.parse(o[0])==Date.parse(t)&&o[1]==koti); if(!loppu&&k>=0){$("ottelu").value=k; valitseOttelu();}}
+  if(!loppu){ // näytetään suoraan tämän ottelun vertailu
+   const pari=o=>o[1]==koti&&o[2]==vieras;
+   let k=tulevat.findIndex(o=>pari(o)&&Date.parse(o[0])==Date.parse(t)); if(k<0) k=tulevat.findIndex(pari);
+   if(k>=0){$("ottelu").value=k; valitseOttelu(); for(const x of $("kortit").children) x.setAttribute("aria-pressed",x.dataset.ottelu==k);}
+   else if(D.j[koti]&&D.j[vieras]){$("a").value=koti; $("b").value=vieras; vertaa();}
+   $("vert").scrollIntoView(); return;
+  }}
  window.scrollTo(0,0);
 });
 let valittuLiiga=location.hash?0:-1;
