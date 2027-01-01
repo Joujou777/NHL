@@ -353,7 +353,7 @@ def muut_liigat():
     for nimi, polku in LIIGAT:
         KUVAT.clear()
         liiga = {"nimi": nimi, "koris": polku.startswith("basketball"),
-                 "tulokset": [], "tulevat": [], "taulukot": [], "porssi": []}
+                 "tulokset": [], "tulevat": [], "taulukot": [], "porssi": [], "polku": polku}
         tunnukset = {}
         try:
             tapahtumat = [t for t in kuukaudet(polku, alku, loppu)
@@ -962,6 +962,7 @@ def main():
     # viimeisin pelipäivä: tulokset ja kunkin ottelun kolme tehokkainta
     viimeisin = max(t[0] for t in tulokset)
     data["liigat"] = lyhenna(muut_liigat())
+    data["lyhyet"] = LYHYET  # selain lyhentää live-tulosten joukkuenimet samalla tavalla
     data["yo"] = {"pvm": viimeisin, "pelit": []}
     for pvm, koti, vieras, kg, vg in tulokset:
         if pvm != viimeisin:
@@ -1262,6 +1263,13 @@ body:has(#seura:not(:empty)) #muu,body:has(#seura:not(:empty)) #nhl{display:none
 .selitteet{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--himmea);margin:8px 0}.selitteet span{display:flex;align-items:center;gap:6px}.selitteet i{width:10px;height:10px;border-radius:2px}
 .tahti{background:none;border:1px solid var(--viiva);border-radius:99px;padding:6px 12px;color:var(--teksti);font-size:13px;font-weight:600;cursor:pointer}.tahti[aria-pressed=true]{border-color:#f59e0b;color:#f59e0b}
 :root[data-teema=jaa] .tahti[aria-pressed=true]{color:#92400e}
+/* --- Live-tulokset --- */
+.tanaan li{grid-template-columns:46px minmax(0,1fr) minmax(34px,max-content) minmax(0,1fr)}@media(max-width:400px){.tanaan li{gap:0 5px;font-size:13px}.tanaan span{gap:4px}.tanaan img{width:18px;height:18px}}.tanaan em{font:700 17px 'Barlow Condensed',system-ui,sans-serif;white-space:nowrap}
+.tanaan li.pre em{font-weight:400}.tanaan li.in{cursor:default}.tanaan li.in em{color:var(--teksti);font-size:20px}
+.tanaan time.live{color:#ef4444}.tanaan li.post time{font-size:13px;color:var(--himmea)}.tanaan li.post time small{color:var(--himmea)}
+.pallo{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-right:8px;animation:syke 1.4s infinite}@keyframes syke{50%{opacity:.25}}
+.paattyneet summary{cursor:pointer;padding:10px 0;font-weight:600;font-size:14px}
+@media(prefers-reduced-motion:reduce){.pallo{animation:none}}
 """
 
 SKRIPTI = r"""// Jatko- ja putoamispaikat värillisenä reunana ja selitteenä
@@ -1682,31 +1690,125 @@ document.addEventListener("click",e=>{
  t.setAttribute("aria-pressed",suosikit.includes(a)); t.textContent=tahtiTeksti(a);
  piirraOttelut(); valitseOttelu();
 });
-// Tänään-etusivu: kaikkien sarjojen lähiajan ottelut katsojan omassa ajassa
-function tanaanHtml(){
- const nyt=Date.now(), raja=new Date(nyt-9*3600e3); raja.setDate(raja.getDate()+1); raja.setHours(12,0,0,0);
- const ikkunassa=t=>{const h=new Date(t).getTime(); return h>nyt-3*3600e3&&h<raja.getTime();};
- const kello=t=>new Date(t).toLocaleTimeString("fi-FI",{hour:"2-digit",minute:"2-digit"});
- const nhlLogo=j=>"https://assets.nhle.com/logos/nhl/svg/"+j+"_dark.svg";
- const sarjat=[{nimi:"NHL",i:0,pelit:D.tulevat.map(o=>({t:o[0],koti:o[1],kl:nhlLogo(o[1]),vieras:o[2],vl:nhlLogo(o[2]),oma:suosikit.includes(o[1])||suosikit.includes(o[2])}))},
-  ...D.liigat.map((l,i)=>({nimi:l.nimi,i:i+1,pelit:(l.paiva||l.tulevat.map(g=>[g[0],g[1],g[2],g[4],g[5]])).map(g=>({t:g[0],koti:g[1],kl:(l.logot||{})[g[1]]||g[2],vieras:g[3],vl:(l.logot||{})[g[3]]||g[4],oma:[g[1],g[3]].some(n=>suosikit.includes(l.nimi+":"+n))}))}))];
- for(const s of sarjat) s.pelit=s.pelit.filter(p=>ikkunassa(p.t)).sort((a,b)=>new Date(a.t)-new Date(b.t));
- const kuva=u=>u?'<img loading="lazy" alt="" src="'+att(u)+'" onerror="this.remove()">':"";
- const rivi=(s,p,sarjaNimi)=>'<li data-siirry="'+att(s.i+"|"+p.koti+"|"+p.vieras+"|"+p.t)+'"><time>'+kello(p.t)+(new Date(p.t).getTime()<nyt?"<small>alkanut</small>":"")+'</time><span class="koti">'+esc(p.koti)+kuva(p.kl)+'</span><em>–</em><span>'+kuva(p.vl)+esc(p.vieras)+"</span>"+(sarjaNimi?"<small>"+esc(s.nimi)+"</small>":"")+"</li>";
- const omat=sarjat.flatMap(s=>s.pelit.filter(p=>p.oma).map(p=>[s,p])).sort((a,b)=>new Date(a[1].t)-new Date(b[1].t));
- const osio=(otsikko,rivit)=>"<div><h3>"+otsikko+'</h3><ul class="tanaan">'+rivit+"</ul></div>";
- const muut=sarjat.filter(s=>s.pelit.length).map(s=>osio(esc(s.nimi),s.pelit.map(p=>rivi(s,p)).join(""))).join("");
- return (suosikit.length?"":'<p class="vihje">Avaa joukkueen sivu ja paina tähteä, niin sen ottelut näkyvät tässä ylimpänä.</p>')
-  +(omat.length?osio("★ Omat joukkueet",omat.map(([s,p])=>rivi(s,p,true)).join("")):"")
-  +(muut?'<div class="tanaan-sarjat">'+muut+"</div>":"<p>Ei otteluita lähituntien aikana.</p>");
+// Tänään-etusivu ja live-tulokset. Ottelut tulevat ensisijaisesti suoraan ESPN:ltä,
+// ja jos haku ei onnistu, käytetään sivun rakennushetken tietoja.
+const LIVE={}; // sarjan numero -> {"pvm": ESPN:n ottelut}
+let liveHaettu=0, liveVirhe=false, liveAjastin=0, liveKesken=false;
+const ESPN_NHL={LA:"LAK",NJ:"NJD",SJ:"SJS",TB:"TBL",UTAH:"UTA"};
+const polku=i=>i?D.liigat[i-1].polku:"hockey/nhl";
+const nhlLogo=j=>"https://assets.nhle.com/logos/nhl/svg/"+j+"_dark.svg";
+const lahteet=()=>[0,...D.liigat.map((l,i)=>l.polku?i+1:0).filter(i=>i)];
+const usaPaiva=siirto=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(Date.now()+siirto*864e5).replaceAll("-","");
+function erakello(i,s){
+ const n=s.type.name||"", era=s.period, kello=s.displayClock||"", laji=polku(i).split("/")[0];
+ if(laji=="soccer") return n=="STATUS_HALFTIME"?"Puoliaika":n.includes("SHOOTOUT")?"Rankkarit":kello;
+ if(n=="STATUS_HALFTIME") return "Puoliaika";
+ if(laji=="hockey"&&(n.includes("SHOOTOUT")||era>4)) return "Voittolaukaukset";
+ const nimi=laji=="hockey"?(era>3?"Jatkoaika":era+". erä"):(era>4?"Jatkoaika":era+". neljännes");
+ return n=="STATUS_END_PERIOD"?nimi+" päättyi":nimi+" "+kello;
 }
+function espnPeli(i,e){
+ const c=e.competitions[0].competitors, puoli=h=>c.find(x=>x.homeAway==h), h=puoli("home"), v=puoli("away");
+ const nimi=x=>i?(D.lyhyet[x.team.displayName]||x.team.displayName):(ESPN_NHL[x.team.abbreviation]||x.team.abbreviation);
+ const s=e.status, koti=nimi(h), vieras=nimi(v), l=i?D.liigat[i-1]:null;
+ const logo_=(n,x)=>i?((l.logot||{})[n]||x.team.logo):nhlLogo(n);
+ let tila=s.type.state, lisa="";
+ if(tila=="in") lisa=erakello(i,s);
+ else if(tila=="post"){
+  if(!s.type.completed){tila="muu"; lisa="Siirretty";}
+  else if(polku(i).startsWith("hockey")&&s.period>3) lisa=s.period>4?"VL":"JA";
+  else if(polku(i).startsWith("basketball")&&s.period>4) lisa="JA";
+ } else if(/POSTPONED|CANCEL/.test(s.type.name||"")){tila="muu"; lisa="Siirretty";}
+ const avain=n=>i?l.nimi+":"+n:n;
+ return {t:e.date,koti,vieras,kl:logo_(koti,h),vl:logo_(vieras,v),tila,lisa,tulos:tila=="pre"?"":h.score+"–"+v.score,
+  oma:[koti,vieras].some(n=>suosikit.includes(avain(n)))};
+}
+function varaPelit(i){
+ const nyt=Date.now(), l=i?D.liigat[i-1]:null;
+ const rivit=i?(l.paiva||l.tulevat.map(g=>[g[0],g[1],g[2],g[4],g[5]])).map(g=>[g[0],g[1],(l.logot||{})[g[1]]||g[2],g[3],(l.logot||{})[g[3]]||g[4]])
+  :D.tulevat.map(o=>[o[0],o[1],nhlLogo(o[1]),o[2],nhlLogo(o[2])]);
+ return rivit.filter(g=>new Date(g[0]).getTime()>nyt-3*3600e3).map(g=>({t:g[0],koti:g[1],kl:g[2],vieras:g[3],vl:g[4],tila:"pre",tulos:"",
+  lisa:new Date(g[0]).getTime()<nyt?"alkanut":"",oma:[g[1],g[3]].some(n=>suosikit.includes(i?l.nimi+":"+n:n))}));
+}
+function tanaanSarjat(){
+ const nyt=Date.now(), raja=new Date(nyt-9*3600e3); raja.setDate(raja.getDate()+1); raja.setHours(12,0,0,0);
+ return [0,...D.liigat.map((l,i)=>i+1)].map(i=>{
+  const haetut=LIVE[i], kaikki=haetut?Object.values(haetut).flat().map(e=>espnPeli(i,e)):varaPelit(i);
+  const pelit=kaikki.filter(p=>{const h=new Date(p.t).getTime(); return p.tila=="in"||(h>nyt-16*3600e3&&h<raja.getTime());})
+   .sort((a,b)=>new Date(a.t)-new Date(b.t));
+  return {i,nimi:i?D.liigat[i-1].nimi:"NHL",pelit};
+ });
+}
+function tanaanHtml(){
+ const sarjat=tanaanSarjat();
+ const kello=t=>new Date(t).toLocaleTimeString("fi-FI",{hour:"2-digit",minute:"2-digit"});
+ const kuva=u=>u?'<img loading="lazy" alt="" src="'+att(u)+'" onerror="this.remove()">':"";
+ const rivi=(s,p,sarjaNimi)=>{
+  const aikaSolu=p.tila=="in"?'<time class="live">LIVE</time>':p.tila=="post"?"<time>Loppu"+(p.lisa?"<small>"+p.lisa+"</small>":"")+"</time>"
+   :"<time>"+kello(p.t)+(p.lisa?"<small>"+esc(p.lisa)+"</small>":"")+"</time>";
+  const ala=[sarjaNimi?s.nimi:"",p.tila=="in"?p.lisa:""].filter(x=>x).join(" · ");
+  return '<li class="'+p.tila+'" data-siirry="'+att(s.i+"|"+p.koti+"|"+p.vieras+"|"+p.t+"|"+p.tila)+'">'+aikaSolu+'<span class="koti">'+esc(p.koti)+kuva(p.kl)+"</span><em>"+(p.tulos||"–")+"</em><span>"+kuva(p.vl)+esc(p.vieras)+"</span>"+(ala?"<small>"+esc(ala)+"</small>":"")+"</li>";};
+ const kaikki=sarjat.flatMap(s=>s.pelit.map(p=>[s,p]));
+ const aikaan=(a,b)=>new Date(a[1].t)-new Date(b[1].t);
+ const osio=(otsikko,rivit)=>"<div><h3>"+otsikko+'</h3><ul class="tanaan">'+rivit+"</ul></div>";
+ const ryhmat=(ehto,sarjaNimi)=>sarjat.map(s=>{const p=s.pelit.filter(ehto); return p.length?osio(esc(s.nimi),p.map(x=>rivi(s,x,sarjaNimi)).join("")):"";}).join("");
+ const live=kaikki.filter(([s,p])=>p.tila=="in").sort((a,b)=>b[1].oma-a[1].oma||aikaan(a,b)); // suosikit ylimmäksi
+ const omat=kaikki.filter(([s,p])=>p.oma&&p.tila!="in").sort(aikaan);
+ const tulevat_=ryhmat(p=>p.tila=="pre"||p.tila=="muu"), paattyneet=kaikki.filter(([s,p])=>p.tila=="post").length;
+ const tieto=liveHaettu?"Tulokset päivitetty "+new Date(liveHaettu).toLocaleTimeString("fi-FI",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+(liveVirhe?" · osa hauista epäonnistui":"")
+  :liveVirhe?"Live-tuloksia ei saatu haettua. Näytetään otteluohjelma.":"Haetaan live-tuloksia…";
+ return '<p class="vihje">'+tieto+"</p>"+(suosikit.length?"":'<p class="vihje">Avaa joukkueen sivu ja paina tähteä, niin sen ottelut näkyvät tässä ylimpänä.</p>')
+  +(live.length?osio('<i class="pallo"></i>Käynnissä nyt',live.map(([s,p])=>rivi(s,p,true)).join("")):"")
+  +(omat.length?osio("★ Omat joukkueet",omat.map(([s,p])=>rivi(s,p,true)).join("")):"")
+  +(tulevat_?'<div class="tanaan-sarjat">'+tulevat_+"</div>":live.length?"":"<p>Ei tulevia otteluita lähituntien aikana.</p>")
+  +(paattyneet?'<details class="paattyneet"><summary>Päättyneet ottelut ('+paattyneet+')</summary><div class="tanaan-sarjat">'+ryhmat(p=>p.tila=="post")+"</div></details>":"");
+}
+function piirraTanaan(){
+ if(valittuLiiga>=0) return;
+ const auki=!!document.querySelector("#muu .paattyneet[open]");
+ $("muu").innerHTML=tanaanHtml();
+ if(auki) $("muu").querySelector(".paattyneet")?.setAttribute("open","");
+}
+async function haeScoreboard(i,pvm){
+ const katko=new AbortController(), aikaraja=setTimeout(()=>katko.abort(),10000);
+ try{
+  const r=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+polku(i)+"/scoreboard?dates="+pvm,{signal:katko.signal});
+  if(!r.ok) throw new Error(r.status);
+  (LIVE[i]=LIVE[i]||{})[pvm]=(await r.json()).events||[];
+ } finally{clearTimeout(aikaraja);}
+}
+async function haeLive(){
+ clearTimeout(liveAjastin);
+ if(liveKesken) return;
+ if(document.hidden||valittuLiiga>=0) return; // jatkuu, kun Tänään-näkymään palataan
+ liveKesken=true;
+ const paivat=[usaPaiva(-1),usaPaiva(0)], haut=[];
+ for(const i of lahteet()){
+  for(const vanha of Object.keys(LIVE[i]||{})) if(!paivat.includes(vanha)) delete LIVE[i][vanha];
+  // eilinen haetaan kerran, ja uudelleen vain jos siinä on vielä käynnissä oleva ottelu
+  const eilinen=(LIVE[i]||{})[paivat[0]];
+  if(!eilinen||eilinen.some(e=>e.status.type.state=="in")) haut.push(haeScoreboard(i,paivat[0]));
+  haut.push(haeScoreboard(i,paivat[1]));
+ }
+ const tulokset=await Promise.allSettled(haut);
+ liveKesken=false;
+ liveVirhe=tulokset.some(t=>t.status=="rejected");
+ if(tulokset.some(t=>t.status=="fulfilled")) liveHaettu=Date.now();
+ piirraTanaan();
+ // 30 s välein, jos jokin peli on käynnissä tai alkamassa, muuten 5 min välein
+ const kiire=tanaanSarjat().some(s=>s.pelit.some(p=>p.tila=="in"||(p.tila=="pre"&&new Date(p.t)-Date.now()<5*60e3)));
+ liveAjastin=setTimeout(haeLive,kiire?30e3:300e3);
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden) haeLive();});
 document.addEventListener("click",e=>{
  const r=e.target.closest("[data-siirry]"); if(!r) return;
- const [i,koti,vieras,t]=r.dataset.siirry.split("|");
+ const [i,koti,vieras,t,ottelunTila]=r.dataset.siirry.split("|");
+ if(ottelunTila=="in") return;
+ const loppu=ottelunTila=="post";
  valittuLiiga=+i;
- if(+i){liigaSivu="ottelut"; liigaPeli=koti+"|"+vieras; naytaLiiga();}
- else{history.replaceState(history.state,"","#ottelut"); nayta(); naytaLiiga();
-  const k=tulevat.findIndex(o=>o[0]==t&&o[1]==koti); if(k>=0){$("ottelu").value=k; valitseOttelu();}}
+ if(+i){liigaSivu=loppu?"tulokset":"ottelut"; liigaPeli=koti+"|"+vieras; naytaLiiga();}
+ else{history.pushState(null,"",loppu?"#yo":"#ottelut"); nayta(); naytaLiiga();
+  const k=tulevat.findIndex(o=>Date.parse(o[0])==Date.parse(t)&&o[1]==koti); if(!loppu&&k>=0){$("ottelu").value=k; valitseOttelu();}}
  window.scrollTo(0,0);
 });
 let valittuLiiga=location.hash?0:-1;
@@ -1718,6 +1820,7 @@ function naytaLiiga(){
  $("nhl").hidden=valittuLiiga!=0; $("muu").hidden=valittuLiiga==0;
  $("muu").innerHTML=valittuLiiga<0?tanaanHtml():valittuLiiga?liigaHtml(D.liigat[valittuLiiga-1]):"";
  if(valittuLiiga>0) vertaaLiigassa();
+ if(valittuLiiga<0&&Date.now()-liveHaettu>25e3) setTimeout(haeLive,0);
  if(valittuLiiga>0&&liigaSivu=="sarja"){pistepalkit($("muu"));
   vyohykkeet($("muu").querySelector(".rinnan"),Object.fromEntries(D.liigat[valittuLiiga-1].taulukot.flatMap(t=>t[1].map(r=>[r[0],r[4]]))));}
 }
