@@ -525,6 +525,7 @@ def sm_liiga():
     liiga = {"nimi": "Liiga", "koris": False, "kiekko": True, "tulokset": [], "tulevat": []}
     taulu = defaultdict(lambda: [0] * 6)  # ottelut, V, JV, JH, H, pisteet
     tehdyt, lokit, pelatut = defaultdict(int), defaultdict(list), []
+    syotot = defaultdict(int)
     for o in ottelut:
         k, v = o["homeTeam"], o["awayTeam"]
         nimet = (k["teamName"], v["teamName"])
@@ -545,19 +546,24 @@ def sm_liiga():
             rivi[5] += (2 if jatko else 3) if voitto else (1 if jatko else 0)
             for m in oma.get("goalEvents", []):
                 p = m.get("scorerPlayer") or {}
-                if p.get("lastName") and "VT0" not in m.get("goalTypes", []):
+                # RL0 = epäonnistunut rangaistuslaukaus, VL = voittolaukaus: eivät ole pelaajan maaleja
+                if p.get("lastName") and not {"VT0", "RL0", "VL"} & set(m.get("goalTypes", [])):
                     pelaaja = f"{p.get('firstName', '')} {p['lastName']}".strip().title()
                     tehdyt[(pelaaja, nimi)] += 1
                     peli[7][0 if oma is k else 1].append(pelaaja)
                     lokit[pelaaja].append([o["start"][:10], vastus, ""])
+                    for a in m.get("assistantPlayers") or []:
+                        if a.get("lastName"):
+                            syotot[(f"{a.get('firstName', '')} {a['lastName']}".strip().title(), nimi)] += 1
         maalit_ = []
         for puoli, t in ((nimet[0], k), (nimet[1], v)):
             for m in t.get("goalEvents", []):
                 pl = m.get("scorerPlayer") or {}
-                if pl.get("lastName"):
+                if pl.get("lastName") and "RL0" not in m.get("goalTypes", []):
                     aika_ = int(m.get("gameTime", 0))
                     maalit_.append([aika_, f"{aika_ // 60}:{aika_ % 60:02d}", puoli,
-                                    f"{pl.get('firstName', '')} {pl['lastName']}".title()])
+                                    f"{pl.get('firstName', '')} {pl['lastName']}".title()
+                                    + (" (voittolaukaus)" if "VL" in m.get("goalTypes", []) else "")])
         yleiso = [["Yleisö", o["spectators"], ""]] if o.get("spectators") else []
         peli.append({"j": [["Maalit", k.get("goals", 0), v.get("goals", 0)]] + yleiso,
                      "t": [["Maalit", ["Aika", "Joukkue", "Tekijä"], [x[1:] for x in sorted(maalit_)]]]})
@@ -576,7 +582,12 @@ def sm_liiga():
                           sorted(taulu.items(), key=lambda x: -x[1][5])]]]
     liiga["joukkueet"] = joukkuetilastot(pelatut, False)
     liiga["porssi"] = sorted(([n, j, m] for (n, j), m in tehdyt.items()), key=lambda r: -r[2])[:20]
-    liiga["lokit"] = {r[0]: lokit[r[0]][-10:] for r in liiga["porssi"]}
+    # pistepörssi: pelaaja, joukkue, maalit, syötöt, pisteet (tasapisteissä maalit ratkaisevat)
+    liiga["pisteet"] = sorted(([n, j, tehdyt.get((n, j), 0), syotot.get((n, j), 0),
+                                tehdyt.get((n, j), 0) + syotot.get((n, j), 0)]
+                               for n, j in set(tehdyt) | set(syotot)),
+                              key=lambda r: (-r[4], -r[2], r[0]))[:20]
+    liiga["lokit"] = {r[0]: lokit[r[0]][-10:] for r in liiga["porssi"] + liiga["pisteet"] if lokit.get(r[0])}
     liiga["logot"], liiga["kuvat"] = {}, {}
     for o in ottelut:
         for t in (o["homeTeam"], o["awayTeam"]):
@@ -1654,6 +1665,7 @@ function liigaHtml(l){
   sarja:["Sarjataulukko",()=>'<div class="rinnan">'+l.taulukot.map(([n,rivit])=>tbl(l.taulukot.length==1?"Sarjataulukko":esc(n.replace("Eastern Conference","Itäinen konferenssi").replace("Western Conference","Läntinen konferenssi")),otsikot,rivit.map(r=>[r[0],...r[3]]))).join("")+"</div>"],
   pelaajat:["Pelaajatilastot",()=>{let h="";
     if(l.pelaajat) h='<div class="rinnan">'+["Pisteet","Levypallot","Syötöt"].map((o,i)=>tbl(o,["Pelaaja","Joukkue","O","P","LP","S"],l.pelaajat[i])).join("")+"</div>";
+    else if(l.pisteet&&l.pisteet.length) h=tbl("Pistepörssi",["Pelaaja","Joukkue","M","S","P"],l.pisteet);
     else if(l.porssi&&l.porssi.length) h=tbl("Maalipörssi",["Pelaaja","Joukkue","Maalit"],l.porssi);
     return liigaKisa(l)+(h||"<p>Ei pelaajatilastoja.</p>");}],
   joukkueet:["Joukkuetilastot",()=>l.joukkueet&&l.joukkueet.length?tbl("Kausi (vire: uusin oikealla)",["Joukkue","O","Vire","Tehdyt","Päästetyt","Kotona","Vieraissa",...(l.koris?[]:["Nollapelit"])],l.joukkueet):"<p>Ei tietoja.</p>"],
