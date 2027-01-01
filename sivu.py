@@ -1009,7 +1009,20 @@ POHJA = r"""<!doctype html><html lang="fi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__NIMI__</title><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
 <style>__TYYLI__</style></head><body>
-<div class="ylapalkki"><h1>__NIMI__</h1><button id="teemanappi" aria-expanded="false" aria-controls="teemat"><i></i>Teema</button></div><div id="teemat" hidden></div>
+<div class="ylapalkki"><h1>__NIMI__</h1><div class="sivunapit"><button data-paneeli="tietoa" aria-expanded="false" aria-controls="tietoa" aria-label="Tietoa"><span aria-hidden="true">ⓘ</span><em>Tietoa</em></button><button data-paneeli="asetukset" aria-expanded="false" aria-controls="asetukset" aria-label="Asetukset"><span aria-hidden="true">⚙</span><em>Asetukset</em></button></div></div>
+<section id="tietoa" class="sivupaneeli" hidden>
+<h3>Mikä DataCorner on?</h3><p>Urheilutilastosivu: tulokset, tulevat ottelut, sarjataulukot ja pelaajatilastot yhdessä paikassa.</p>
+<h3>Mistä tiedot tulevat?</h3><p>NHL:n avoimesta rajapinnasta, ESPN:stä ja liiga.fi-sivustolta. Sivu päivittyy automaattisesti useita kertoja päivässä, ja Tänään-sivun tulokset haetaan suoraan pelien aikana. Viimeisin päivitys: <b id="paivitetty"></b>.</p>
+<h3>Näin käytät</h3><ul><li>Klikkaa Tänään-sivulla ottelua: tulevasta avautuu vertailu, käynnissä olevasta ja päättyneestä ottelun tiedot.</li><li>Avaa joukkueen sivu ja paina tähteä, niin sen ottelut näkyvät ylimpänä.</li><li>Puhelimella voit siirtyä sivulta ja sarjasta toiseen pyyhkäisemällä sormella sivusuunnassa.</li><li>Kopioi linkki -painikkeella voit jakaa näkymän kaverille.</li></ul>
+<p class="vihje">DataCorner on harrastusprojekti, eikä se ole sarjojen tai seurojen virallinen palvelu.</p>
+</section>
+<section id="asetukset" class="sivupaneeli" hidden>
+<h3>Teema</h3><div id="teemat"></div>
+<h3>Aloitussivu</h3><select id="alkusivu" aria-label="Aloitussivu"></select>
+<h3>Näytettävät sarjat</h3><div id="sarjavalinnat" class="valinnat"></div>
+<h3>Suosikkijoukkueet</h3><div id="omatsuosikit" class="valinnat"></div>
+<p class="vihje">Asetukset tallentuvat vain tälle laitteelle.</p>
+</section>
 <div class="liigat" id="liigat"></div>
 <div class="banneri" id="banneri"></div>
 <div id="seura"></div>
@@ -1198,10 +1211,13 @@ body[data-laji=jaa]{--laji:#3b82f6}body[data-laji=kori]{--laji:#f97316}body[data
 @media(prefers-reduced-motion:reduce){.duo *{animation:none!important}}
 /* --- Teemat ja teemanappi --- */
 .ylapalkki{display:flex;align-items:center;justify-content:space-between;gap:12px}
-#teemanappi{display:flex;align-items:center;gap:8px;background:var(--kortti);border:1px solid var(--viiva);border-radius:99px;padding:8px 14px;font-size:13px;font-weight:600}
-#teemanappi i,#teemat i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 1px #8888}
-#teemanappi i{background:linear-gradient(135deg,var(--bg) 50%,var(--a) 50%)}
-#teemat{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:0 0 12px}#teemat[hidden]{display:none}
+.sivunapit{display:flex;gap:8px}.sivunapit button{display:flex;align-items:center;gap:6px;background:var(--kortti);color:var(--teksti);border:1px solid var(--viiva);border-radius:99px;padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.sivunapit button[aria-expanded=true]{border-color:var(--teksti)}
+.sivunapit em{font-style:normal}@media(max-width:600px){.sivunapit button{width:40px;height:40px;padding:0;justify-content:center;font-size:18px}.sivunapit em{display:none}}
+.sivupaneeli{background:var(--kortti);border:1px solid var(--viiva);border-radius:10px;padding:4px 16px 12px;margin:0 0 14px;font-size:14px;line-height:1.5}.sivupaneeli[hidden]{display:none}.sivupaneeli h3{margin:14px 0 8px}.sivupaneeli ul{padding-left:18px;margin:0}
+.valinnat{display:flex;flex-wrap:wrap;gap:8px}.valinnat label,.valinnat button{white-space:nowrap;display:flex;align-items:center;gap:6px;border:1px solid var(--viiva);border-radius:99px;padding:7px 12px;background:none;color:var(--teksti);font-size:13px;cursor:pointer}
+#teemat i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 1px #8888}
+#teemat{display:flex;flex-wrap:wrap;gap:8px}
 #teemat button{display:flex;align-items:center;gap:8px;background:var(--kortti);border:1px solid var(--viiva);border-radius:99px;padding:8px 12px;font-size:13px}
 #teemat button[aria-pressed=true]{border-color:var(--teksti);font-weight:600}
 :root[data-teema=jaa]{color-scheme:light;--bg:#eef3f8;--kortti:#ffffff;--teksti:#0f1b2d;--himmea:#55657d;--viiva:#d3deea;--a:#1d4ed8}
@@ -1726,7 +1742,7 @@ let liveHaettu=0, liveVirhe=false, liveAjastin=0, liveKesken=false;
 const ESPN_NHL={LA:"LAK",NJ:"NJD",SJ:"SJS",TB:"TBL",UTAH:"UTA"};
 const polku=i=>i?D.liigat[i-1].polku:"hockey/nhl";
 const nhlLogo=j=>"https://assets.nhle.com/logos/nhl/svg/"+j+"_dark.svg";
-const lahteet=()=>[0,...D.liigat.map((l,i)=>l.polku?i+1:0).filter(i=>i)];
+const lahteet=()=>[0,...D.liigat.map((l,i)=>l.polku?i+1:0).filter(i=>i)].filter(nakyy);
 const usaPaiva=siirto=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(Date.now()+siirto*864e5).replaceAll("-","");
 function erakello(i,s){
  const n=s.type.name||"", era=s.period, kello=s.displayClock||"", laji=polku(i).split("/")[0];
@@ -1761,7 +1777,7 @@ function varaPelit(i){
 }
 function tanaanSarjat(){
  const nyt=Date.now(), raja=new Date(nyt-9*3600e3); raja.setDate(raja.getDate()+1); raja.setHours(12,0,0,0);
- return [0,...D.liigat.map((l,i)=>i+1)].map(i=>{
+ return [0,...D.liigat.map((l,i)=>i+1)].filter(nakyy).map(i=>{
   const haetut=LIVE[i], kaikki=haetut?Object.values(haetut).flat().map(e=>espnPeli(i,e)):varaPelit(i);
   const pelit=kaikki.filter(p=>{const h=new Date(p.t).getTime(); return p.tila=="in"||(h>nyt-16*3600e3&&h<raja.getTime());})
    .sort((a,b)=>new Date(a.t)-new Date(b.t));
@@ -1928,7 +1944,14 @@ document.addEventListener("click",e=>{
   }}
  window.scrollTo(0,0);
 });
-let valittuLiiga=location.hash?0:-1;
+// Sivun omat asetukset. Muistetaan vain tässä selaimessa.
+const lue=(k,o)=>{try{return JSON.parse(localStorage.getItem(k))??o;}catch(x){return o;}};
+const tallenna=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(x){}};
+const SARJANIMET=["NHL",...D.liigat.map(l=>l.nimi)];
+let piilossa=lue("dc-piilossa",[]), alkusivu=lue("dc-alku","");
+const nakyy=i=>!piilossa.includes(SARJANIMET[i]);
+const alku=()=>{const i=SARJANIMET.indexOf(alkusivu); return i>=0&&nakyy(i)?i:-1;};
+let valittuLiiga=location.hash?0:alku();
 const haut={};
 function lataa(i){
  if(!haut[i]) haut[i]=fetch("data/liiga"+i+".json?v="+D.versio).then(r=>{if(!r.ok) throw new Error(r.status); return r.json();})
@@ -1936,7 +1959,7 @@ function lataa(i){
  return haut[i];
 }
 function naytaLiiga(){
- $("liigat").innerHTML='<button data-liiga="-1" aria-pressed="'+(valittuLiiga<0)+'"><span class="merkki">★</span>Tänään</button>'+[{nimi:"NHL",logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"},...D.liigat].map((l,i)=>'<button data-liiga="'+i+'" aria-pressed="'+(i==valittuLiiga)+'">'+(l.logo?'<img alt="" src="'+esc(l.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':'<span class="merkki">'+esc(l.nimi[0])+"</span>")+esc(l.nimi)+"</button>").join("");
+ $("liigat").innerHTML='<button data-liiga="-1" aria-pressed="'+(valittuLiiga<0)+'"><span class="merkki">★</span>Tänään</button>'+[{nimi:"NHL",logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"},...D.liigat].map((l,i)=>'<button data-liiga="'+i+'" aria-pressed="'+(i==valittuLiiga)+'">'+(l.logo?'<img alt="" src="'+esc(l.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':'<span class="merkki">'+esc(l.nimi[0])+"</span>")+esc(l.nimi)+"</button>").filter((h,i)=>nakyy(i)||i==valittuLiiga).join("");
  const sarja=valittuLiiga<0?{nimi:"Tänään",kiekko:true}:valittuLiiga?D.liigat[valittuLiiga-1]:{nimi:"NHL",kiekko:true,logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"};
  document.body.dataset.laji=sarja.kiekko?"jaa":sarja.koris?"kori":"futis";
  $("banneri").innerHTML=(sarja.logo?'<img alt="" src="'+esc(sarja.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':"")+"<div><h2>"+esc(sarja.nimi)+"</h2><span>"+(valittuLiiga<0?"Tänään ja ensi yönä":"Tulokset, ottelut ja tilastot")+" · päivitetty "+D.pvm+"</span></div>";
@@ -1985,6 +2008,74 @@ function avaaLiigaPelaaja(n){
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-liiga]"); if(b){valittuLiiga=+b.dataset.liiga; document.getElementById("seura").innerHTML=""; naytaLiiga();}});
 naytaLiiga();
+// Tietoa- ja Asetukset-painikkeet
+function piirraAsetukset(){
+ $("alkusivu").innerHTML=["Tänään",...SARJANIMET].map((n,i)=>'<option value="'+(i?att(n):"")+'"'+((i?n:"")==alkusivu?" selected":"")+">"+esc(n)+"</option>").join("");
+ $("sarjavalinnat").innerHTML=SARJANIMET.map((n,i)=>'<label><input type="checkbox" value="'+att(n)+'"'+(nakyy(i)?" checked":"")+">"+esc(n)+"</label>").join("");
+ $("omatsuosikit").innerHTML=suosikit.length?suosikit.map(k=>'<button data-poista="'+att(k)+'" aria-label="Poista suosikki '+att(k)+'">'+esc(k.includes(":")?k.replace(":"," · "):"NHL · "+k)+" ✕</button>").join(""):'<p class="vihje">Ei vielä suosikkeja. Lisää tähdellä joukkueen sivulta.</p>';
+}
+document.querySelector(".sivunapit").addEventListener("click",e=>{
+ const b=e.target.closest("[data-paneeli]"); if(!b) return;
+ const auki_=$(b.dataset.paneeli).hidden;
+ for(const x of document.querySelectorAll("[data-paneeli]")){const a=x==b&&auki_; x.setAttribute("aria-expanded",a); $(x.dataset.paneeli).hidden=!a;}
+ $("paivitetty").textContent=D.pvm; piirraAsetukset();
+});
+$("alkusivu").onchange=e=>{alkusivu=e.target.value; tallenna("dc-alku",alkusivu);};
+$("sarjavalinnat").addEventListener("change",e=>{
+ const n=e.target.value; piilossa=e.target.checked?piilossa.filter(x=>x!=n):[...piilossa,n];
+ tallenna("dc-piilossa",piilossa); naytaLiiga();
+});
+$("omatsuosikit").addEventListener("click",e=>{
+ const b=e.target.closest("[data-poista]"); if(!b) return;
+ suosikit=suosikit.filter(x=>x!=b.dataset.poista); tallenna("nhl-suosikit",suosikit);
+ piirraOttelut(); valitseOttelu(); naytaLiiga(); piirraAsetukset();
+});
+
+// Puhelimella sormen pyyhkäisy siirtää seuraavalle tai edelliselle sivulle:
+// ensin sarjan välilehdet läpi, sitten viereiseen sarjaan.
+const paavalilehdet=()=>{const n=[...document.querySelectorAll("#paa,nav.paa")].find(x=>x.offsetParent); return n?[...n.querySelectorAll("button")]:[];};
+function siirrySivu(suunta){
+ const lehdet=paavalilehdet(), nyt=lehdet.findIndex(b=>b.getAttribute("aria-pressed")=="true");
+ let kohde=nyt>=0?lehdet[nyt+suunta]:null;
+ if(kohde) kohde.click();
+ else{
+  const sarjat=[...$("liigat").querySelectorAll("button")], i=sarjat.findIndex(b=>b.getAttribute("aria-pressed")=="true");
+  if(!sarjat[i+suunta]) return;
+  sarjat[i+suunta].click();
+  const avaa=(yritys)=>{const l=paavalilehdet();
+   if(l.length) l[suunta>0?0:l.length-1].click();
+   else if(yritys<20&&valittuLiiga>=0) setTimeout(()=>avaa(yritys+1),100); // sarjan tiedot latautuvat vielä
+  };
+  avaa(0);
+ }
+ const valittu=$("liigat").querySelector('[aria-pressed="true"]');
+ if(valittu) $("liigat").scrollTo({left:valittu.offsetLeft-$("liigat").offsetLeft-($("liigat").clientWidth-valittu.clientWidth)/2,behavior:"smooth"});
+ if($("liigat").getBoundingClientRect().top<0) $("liigat").scrollIntoView();
+ const alue=valittuLiiga==0?$("nhl"):$("muu");
+ if(!matchMedia("(prefers-reduced-motion:reduce)").matches) alue.animate?.([{opacity:.3,transform:"translateX("+suunta*40+"px)"},{opacity:1,transform:"none"}],{duration:220,easing:"ease-out"});
+}
+// sivulle vieritettävien kohtien (esim. leveät taulukot) päällä pyyhkäisy vierittää niitä, ei vaihda sivua
+function vierittyySivulle(el){
+ for(;el&&el!=document.body;el=el.parentElement)
+  if(el.scrollWidth>el.clientWidth+2&&/(auto|scroll)/.test(getComputedStyle(el).overflowX)) return true;
+ return false;
+}
+let veto=null;
+document.addEventListener("touchstart",e=>{
+ const t=e.touches[0];
+ // ruudun reunat jätetään selaimen omalle takaisin-eleelle
+ veto=e.touches.length==1&&t.clientX>24&&t.clientX<innerWidth-24&&!e.target.closest("input,select,textarea,#liigat,svg")&&!vierittyySivulle(e.target)
+  ?{x:t.clientX,y:t.clientY,aika:Date.now()}:null;
+},{passive:true});
+document.addEventListener("touchmove",e=>{if(e.touches.length>1) veto=null;},{passive:true});
+document.addEventListener("touchcancel",()=>{veto=null;},{passive:true});
+document.addEventListener("touchend",e=>{
+ if(!veto) return;
+ const t=e.changedTouches[0], dx=t.clientX-veto.x, dy=t.clientY-veto.y, nopea=Date.now()-veto.aika<700;
+ veto=null;
+ if(nopea&&Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy)&&!(window.visualViewport?.scale>1.05)) siirrySivu(dx<0?1:-1);
+},{passive:true});
+
 // Teeman valinta. Muistetaan tässä selaimessa.
 const TEEMAT=[["musta","Musta","#0b0d10"],["jaa","Jää","#eef3f8"],["areena","Areena","#14244d"],["nurmi","Nurmi","#12372a"]];
 let teema="musta";
@@ -2004,7 +2095,6 @@ function asetaTeema(t){
  $("teemat").innerHTML=TEEMAT.map(([k,n,v])=>'<button data-vari="'+k+'" aria-pressed="'+(k==teema)+'"><i style="background:'+v+'"></i>'+n+"</button>").join("");
  sovitaLogot();
 }
-$("teemanappi").onclick=()=>{$("teemat").hidden=!$("teemat").hidden; $("teemanappi").setAttribute("aria-expanded",!$("teemat").hidden);};
 $("teemat").addEventListener("click",e=>{const b=e.target.closest("[data-vari]"); if(!b) return;
  asetaTeema(b.dataset.vari); try{localStorage.setItem("dc-teema",teema);}catch(x){}});
 asetaTeema(teema);
