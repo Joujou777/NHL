@@ -1132,7 +1132,7 @@ body[data-laji=futis]{--kentta:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%
 .kortti{transition:border-color .2s,transform .2s,box-shadow .2s}.kortti:hover{transform:translateY(-2px);box-shadow:0 8px 24px #0008}
 th{background:#181c23}h3{border-left:3px solid var(--vari,var(--a));padding-left:8px}
 .liigat button[aria-pressed=true],nav button[aria-pressed=true],.valilehdet button[aria-pressed=true]{border-color:var(--vari,var(--a))}
-@media(max-width:600px){.banneri{padding:16px}.banneri h2{font-size:26px}.banneri img{width:48px;height:48px}}
+@media(max-width:600px){.banneri{padding:16px}.banneri img{width:48px;height:48px}}
 nav,.valilehdet{flex-wrap:wrap;overflow:visible}
 .pelaaja h3{border:0;padding:0;margin:0;color:var(--teksti);text-transform:none;letter-spacing:0;font-size:17px}
 .tulos img.havio{opacity:.45}
@@ -1281,6 +1281,11 @@ body:has(#seura:not(:empty)) #muu,body:has(#seura:not(:empty)) #nhl{display:none
 .paattyneet summary{cursor:pointer;padding:10px 0;font-weight:600;font-size:14px}
 @media(prefers-reduced-motion:reduce){.pallo{animation:none}}
 .kopioi{background:none;border:1px solid var(--viiva);border-radius:99px;padding:6px 12px;color:var(--himmea);font-size:12px;font-weight:600;cursor:pointer;margin:0 6px 6px 0}
+/* --- Sarjan nimi koko palkissa --- */
+.banneri>div{flex:1;min-width:0;position:relative;z-index:1}
+.banneri h2{display:flex;justify-content:space-between;align-items:center;font:800 64px/1.05 'Barlow Condensed',system-ui,sans-serif;text-transform:uppercase;letter-spacing:0;margin:0 0 4px}
+.banneri h2 b{font-weight:800}.banneri>div>span{display:block;text-align:center}
+@media(max-width:600px){.banneri{gap:12px}}
 """
 
 SKRIPTI = r"""// Jatko- ja putoamispaikat värillisenä reunana ja selitteenä
@@ -1827,6 +1832,18 @@ document.addEventListener("click",e=>{
  window.scrollTo(0,0);
 });
 let valittuLiiga=location.hash?0:-1;
+// Sarjan nimi täyttää koko palkin: kirjaimet levitetään tasan, koko sovitetaan leveyteen
+function sovitaNimi(){
+ const h=$("banneri").querySelector("h2"); if(!h) return;
+ h.setAttribute("aria-label",h.textContent);
+ const kirjaimet=[...h.children], leveys=()=>kirjaimet.reduce((a,k)=>a+k.getBoundingClientRect().width,0);
+ const katto=innerWidth<600?64:120;
+ h.style.fontSize=katto+"px";
+ const w=leveys(), tila_=h.clientWidth*.96;
+ if(w>tila_) h.style.fontSize=katto*tila_/w+"px";
+}
+addEventListener("resize",sovitaNimi);
+document.fonts&&document.fonts.addEventListener("loadingdone",sovitaNimi);
 const haut={};
 function lataa(i){
  if(!haut[i]) haut[i]=fetch("data/liiga"+i+".json?v="+D.versio).then(r=>{if(!r.ok) throw new Error(r.status); return r.json();})
@@ -1837,7 +1854,8 @@ function naytaLiiga(){
  $("liigat").innerHTML='<button data-liiga="-1" aria-pressed="'+(valittuLiiga<0)+'"><span class="merkki">★</span>Tänään</button>'+[{nimi:"NHL",logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"},...D.liigat].map((l,i)=>'<button data-liiga="'+i+'" aria-pressed="'+(i==valittuLiiga)+'">'+(l.logo?'<img alt="" src="'+esc(l.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':'<span class="merkki">'+esc(l.nimi[0])+"</span>")+esc(l.nimi)+"</button>").join("");
  const sarja=valittuLiiga<0?{nimi:"Tänään",kiekko:true}:valittuLiiga?D.liigat[valittuLiiga-1]:{nimi:"NHL",kiekko:true,logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"};
  document.body.dataset.laji=sarja.kiekko?"jaa":sarja.koris?"kori":"futis";
- $("banneri").innerHTML=(sarja.logo?'<img alt="" src="'+esc(sarja.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':"")+"<div><h2>"+esc(sarja.nimi)+"</h2><span>"+(valittuLiiga<0?"Tänään ja ensi yönä":"Tulokset, ottelut ja tilastot")+" · päivitetty "+D.pvm+"</span></div>";
+ $("banneri").innerHTML=(sarja.logo?'<img alt="" src="'+esc(sarja.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':"")+"<div><h2>"+[...sarja.nimi].map(c=>"<b>"+(c==" "?"&nbsp;":esc(c))+"</b>").join("")+"</h2><span>"+(valittuLiiga<0?"Tänään ja ensi yönä":"Tulokset, ottelut ja tilastot")+" · päivitetty "+D.pvm+"</span></div>";
+ sovitaNimi();
  $("nhl").hidden=valittuLiiga!=0; $("muu").hidden=valittuLiiga==0;
  const odottaa=valittuLiiga>0&&!D.liigat[valittuLiiga-1].ladattu;
  if(odottaa){
