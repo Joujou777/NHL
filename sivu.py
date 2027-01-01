@@ -1218,6 +1218,7 @@ body[data-laji=jaa]{--laji:#3b82f6}body[data-laji=kori]{--laji:#f97316}body[data
 .valinnat{display:flex;flex-wrap:wrap;gap:8px}.valinnat button{white-space:nowrap;display:flex;align-items:center;gap:6px;border:1px solid var(--viiva);border-radius:99px;padding:7px 12px;background:none;color:var(--teksti);font-size:13px;cursor:pointer}
 .valinnat button[aria-pressed=true]{border-color:var(--teksti);font-weight:600}.valinnat button[aria-pressed=false]{color:var(--himmea)}
 body{touch-action:pan-y pinch-zoom;overflow-x:clip}
+*{-webkit-tap-highlight-color:transparent}
 #teemat i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 1px #8888}
 #teemat{display:flex;flex-wrap:wrap;gap:8px}
 #teemat button{display:flex;align-items:center;gap:8px;background:var(--kortti);border:1px solid var(--viiva);border-radius:99px;padding:8px 12px;font-size:13px}
@@ -2055,7 +2056,7 @@ function siirrySivu(suunta){
  if(valittu) $("liigat").scrollTo({left:valittu.offsetLeft-$("liigat").offsetLeft-($("liigat").clientWidth-valittu.clientWidth)/2,behavior:"smooth"});
  if($("liigat").getBoundingClientRect().top<0) $("liigat").scrollIntoView();
  const alue=valittuLiiga==0?$("nhl"):$("muu");
- if(!matchMedia("(prefers-reduced-motion:reduce)").matches) alue.animate?.([{opacity:.3,transform:"translateX("+suunta*40+"px)"},{opacity:1,transform:"none"}],{duration:220,easing:"ease-out"});
+ if(!matchMedia("(prefers-reduced-motion:reduce)").matches) alue.animate?.([{transform:"translateX("+suunta*48+"px)"},{transform:"none"}],{duration:180,easing:"ease-out"});
 }
 // sivulle vieritettävien kohtien (esim. leveät taulukot) päällä pyyhkäisy vierittää niitä, ei vaihda sivua
 function vierittyySivulle(el){
@@ -2086,21 +2087,23 @@ document.addEventListener("touchmove",e=>{
  if(!veto) return;
  if(e.touches.length>1){palauta(veto); veto=null; return;}
  const t=e.touches[0], dx=t.clientX-veto.x, dy=t.clientY-veto.y;
- if(!veto.alue){ // suunta päätetään heti ensimmäisistä pikseleistä
-  if(Math.abs(dx)<8&&Math.abs(dy)<8) return;
-  if(Math.abs(dx)<Math.abs(dy)){veto=null; return;}
+ if(!veto.alue){ // suunta päätetään heti ensimmäisistä pikseleistä; lievästi vino vetokin kelpaa
+  const vaaka=Math.abs(dx)>=Math.abs(dy)*.8;
+  if(Math.abs(dx)<10&&Math.abs(dy)<10){if(vaaka&&Math.abs(dx)>3&&e.cancelable) e.preventDefault(); return;}
+  if(!vaaka){veto=null; return;}
   veto.alue=sisalto();
  }
+ if(e.cancelable) e.preventDefault();
  veto.dx=dx;
- veto.alue.style.transform="translateX("+(voiSiirtya(dx<0?1:-1)?dx:dx/5)+"px)";
-},{passive:true});
+ veto.alue.style.transform="translate3d("+(voiSiirtya(dx<0?1:-1)?dx:dx/5)+"px,0,0)";
+},{passive:false});
 document.addEventListener("touchcancel",()=>{palauta(veto); veto=null;},{passive:true});
 document.addEventListener("touchend",()=>{
  const v=veto; veto=null;
  if(!v||!v.alue) return;
  const matka=Math.abs(v.dx), suunta=v.dx<0?1:-1;
  // riittää joko selvä veto tai lyhyt nopea näpäytys
- if((matka>60||(matka>25&&matka/(Date.now()-v.aika)>.3))&&voiSiirtya(suunta)){v.alue.style.transform=""; siirrySivu(suunta);}
+ if((matka>50||(matka>20&&matka/(Date.now()-v.aika)>.25))&&voiSiirtya(suunta)){v.alue.style.transform=""; siirrySivu(suunta);}
  else palauta(v);
 },{passive:true});
 
