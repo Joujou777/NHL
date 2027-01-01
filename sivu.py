@@ -1028,7 +1028,6 @@ POHJA = r"""<!doctype html><html lang="fi"><head><meta charset="utf-8">
 <div id="seura"></div>
 <div id="muu" hidden></div>
 <div id="nhl">
-<p id="pvm"></p>
 <nav id="paa"></nav><nav id="ala"></nav>
 <section id="s-yo"><h2 id="yootsikko"></h2><div id="yoavattu"></div><div id="yo" class="kortit"></div><h2>Suomalaiset</h2><div id="suomi"></div></section>
 <section id="s-peliaika"><p>Keskimääräinen jääaika minuutteina: viimeiset 5 peliä verrattuna kauteen (väh. 10 peliä).</p><div class="rinnan"><div><h2>Rooli kasvaa</h2><div class="vieri"><table id="aikaylos"></table></div></div><div><h2>Rooli pienenee</h2><div class="vieri"><table id="aikaalas"></table></div></div></div></section>
@@ -1139,14 +1138,9 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;opacity:.07;background
 body[data-laji=jaa]{--kentta:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20200%2085%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%27.8%27%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%27198%27%20height%3D%2783%27%20rx%3D%2728%27/%3E%3Cpath%20d%3D%27M100%201V84%27%20stroke%3D%27%23e5484d%27%20stroke-width%3D%272%27/%3E%3Cpath%20d%3D%27M75%201V84M125%201V84%27%20stroke%3D%27%233b82f6%27%20stroke-width%3D%272%27/%3E%3Cpath%20d%3D%27M11%209V76M189%209V76%27%20stroke%3D%27%23e5484d%27/%3E%3Ccircle%20cx%3D%27100%27%20cy%3D%2742.5%27%20r%3D%2715%27/%3E%3Cg%20stroke%3D%27%23e5484d%27%3E%3Ccircle%20cx%3D%2731%27%20cy%3D%2720%27%20r%3D%2713%27/%3E%3Ccircle%20cx%3D%2731%27%20cy%3D%2765%27%20r%3D%2713%27/%3E%3Ccircle%20cx%3D%27169%27%20cy%3D%2720%27%20r%3D%2713%27/%3E%3Ccircle%20cx%3D%27169%27%20cy%3D%2765%27%20r%3D%2713%27/%3E%3C/g%3E%3C/svg%3E");--vari:#1d4ed8}
 body[data-laji=kori]{--kentta:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20188%20100%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%27.8%27%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%27186%27%20height%3D%2798%27/%3E%3Cpath%20d%3D%27M94%201V99%27/%3E%3Ccircle%20cx%3D%2794%27%20cy%3D%2750%27%20r%3D%2712%27/%3E%3Cpath%20d%3D%27M1%2034H38V66H1M187%2034H150V66H187M1%206H28C78%2014%2078%2086%2028%2094H1M187%206H160C110%2014%20110%2086%20160%2094H187%27/%3E%3Ccircle%20cx%3D%2738%27%20cy%3D%2750%27%20r%3D%2712%27/%3E%3Ccircle%20cx%3D%27150%27%20cy%3D%2750%27%20r%3D%2712%27/%3E%3C/svg%3E");--vari:#c2560c}
 body[data-laji=futis]{--kentta:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20210%20136%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-width%3D%27.8%27%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%27208%27%20height%3D%27134%27/%3E%3Cpath%20d%3D%27M105%201V135%27/%3E%3Ccircle%20cx%3D%27105%27%20cy%3D%2768%27%20r%3D%2718%27/%3E%3Cpath%20d%3D%27M1%2028H33V108H1M209%2028H177V108H209M1%2050H11V86H1M209%2050H199V86H209M33%2053Q48%2068%2033%2083M177%2053Q162%2068%20177%2083%27/%3E%3C/svg%3E");--vari:#15803d}
-.banneri{position:relative;display:flex;align-items:center;gap:18px;overflow:hidden;margin:14px 0 4px;padding:26px 24px;border-radius:10px;border:1px solid var(--viiva);background:linear-gradient(100deg,var(--vari),#13161b 68%)}
-.banneri::after{content:"";position:absolute;right:-20px;top:-25%;width:min(520px,70%);height:150%;background:var(--kentta) center/contain no-repeat;opacity:.3;transform:rotate(-8deg)}
-.banneri img{width:64px;height:64px;margin:0;padding:6px;background:#fff;border-radius:10px}
-.banneri h2{margin:0;font-size:36px;letter-spacing:1px}.banneri span{color:#ffffffb0;font-size:13px}
 .kortti{transition:border-color .2s,transform .2s,box-shadow .2s}.kortti:hover{transform:translateY(-2px);box-shadow:0 8px 24px #0008}
 th{background:#181c23}h3{border-left:3px solid var(--vari,var(--a));padding-left:8px}
 .liigat button[aria-pressed=true],nav button[aria-pressed=true],.valilehdet button[aria-pressed=true]{border-color:var(--vari,var(--a))}
-@media(max-width:600px){.banneri{padding:16px}.banneri img{width:48px;height:48px}}
 nav,.valilehdet{flex-wrap:wrap;overflow:visible}
 .pelaaja h3{border:0;padding:0;margin:0;color:var(--teksti);text-transform:none;letter-spacing:0;font-size:17px}
 .tulos img.havio{opacity:.45}
@@ -1211,6 +1205,19 @@ body[data-laji=jaa]{--laji:#3b82f6}body[data-laji=kori]{--laji:#f97316}body[data
 @media(prefers-reduced-motion:reduce){.duo *{animation:none!important}}
 /* --- Teemat ja teemanappi --- */
 .ylapalkki{display:flex;align-items:center;justify-content:space-between;gap:12px}
+/* --- Sarjan nimi kapeassa nauhassa --- */
+.banneri{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;height:60px;margin:12px 0 4px;padding:0 14px;border-radius:10px;color:#fff;background:linear-gradient(90deg,var(--vari),color-mix(in srgb,var(--vari) 18%,#14161c))}
+.banneri .tunnus{position:relative;flex:none;width:40px;height:40px}.banneri .tunnus img,.banneri .tunnus>b{display:flex;align-items:center;justify-content:center;width:40px;height:40px;margin:0;padding:3px;box-sizing:border-box;object-fit:contain;background:#fff;color:#0b0d10;border-radius:8px;font-size:20px}
+.banneri .tunnus svg{position:absolute;left:-6px;top:-6px;width:52px;height:52px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round}
+.banneri h2{flex:1;display:flex;min-width:0;margin:0;font:800 32px/1 'Barlow Condensed',system-ui,sans-serif;text-transform:uppercase;letter-spacing:1px;color:#fff}.banneri h2 b{display:inline-block;font-weight:800;text-align:center}
+.banneri>small{font-size:12px;line-height:1.5;text-align:right;color:#fffc}
+.banneri.vaihtui h2 b{animation:laatta .36s linear both;animation-delay:calc(var(--i)*55ms + .1s)}
+@keyframes laatta{0%{opacity:0;transform:scaleY(.1)}1%{opacity:1}34%{transform:scaleY(.1)}50%{transform:scaleY(1)}67%{transform:scaleY(.1)}100%{transform:none}}
+.banneri.vaihtui .tunnus svg{animation:kulmat .6s .35s cubic-bezier(.2,.7,.3,1) both}.banneri.vaihtui .tunnus path{stroke-dasharray:28;animation:piirry .6s .35s ease-out both}
+@keyframes kulmat{from{opacity:0;transform:scale(1.35)}}@keyframes piirry{from{stroke-dashoffset:28}}
+@media(max-width:400px){.banneri{gap:10px;padding:0 12px}.banneri h2{font-size:28px;letter-spacing:.5px}.banneri>small{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.banneri.vaihtui h2 b,.banneri.vaihtui .tunnus svg,.banneri.vaihtui .tunnus path{animation:none}}
+
 .sivunapit{display:flex;gap:8px}.sivunapit button{display:flex;align-items:center;gap:6px;background:var(--kortti);color:var(--teksti);border:1px solid var(--viiva);border-radius:99px;padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer}
 .sivunapit button[aria-expanded=true]{border-color:var(--teksti)}
 .sivunapit em{font-style:normal}@media(max-width:600px){.sivunapit button{width:40px;height:40px;padding:0;justify-content:center;font-size:18px}.sivunapit em{display:none}}
@@ -1225,18 +1232,15 @@ body{touch-action:pan-y pinch-zoom;overflow-x:clip}
 #teemat button[aria-pressed=true]{border-color:var(--teksti);font-weight:600}
 :root[data-teema=jaa]{color-scheme:light;--bg:#eef3f8;--kortti:#ffffff;--teksti:#0f1b2d;--himmea:#55657d;--viiva:#d3deea;--a:#1d4ed8}
 :root[data-teema=jaa] th,:root[data-teema=jaa] th:first-child{background:#e3ebf5}
-:root[data-teema=jaa] .banneri{color:#fff;background:linear-gradient(100deg,var(--vari),#0f1b2d 75%)}
 :root[data-teema=jaa] .kisa .nuppi{background:#dbe4f0}:root[data-teema=jaa] .kisa .rata i+i{background:color-mix(in srgb,var(--vari) 45%,#cfd8e6)}
 :root[data-teema=jaa] .duo .tulos img{background:#0f1b2d}:root[data-teema=jaa] .duo .puoli img{box-shadow:0 0 0 2px #0f1b2d26}
 :root[data-teema=areena]{--bg:#0b1736;--kortti:#14244d;--teksti:#f3f6ff;--himmea:#a3b3da;--viiva:#27407a;--a:#ffc233}
 :root[data-teema=areena] th,:root[data-teema=areena] th:first-child{background:#1a2d5e}
-:root[data-teema=areena] .banneri{background:linear-gradient(100deg,var(--vari),#14244d 70%)}
 :root[data-teema=areena] .liigat button[aria-pressed=true],:root[data-teema=areena] nav button[aria-pressed=true],:root[data-teema=areena] .valilehdet button[aria-pressed=true]{border-color:#ffc233}
 :root[data-teema=areena] :is(#ala,.ala) button[aria-pressed=true]{background:#ffc233;border-color:#ffc233;color:#0b1736}
 :root[data-teema=areena] .kisa .nuppi{background:#27407a}
 :root[data-teema=nurmi]{--bg:#0b261d;--kortti:#12372a;--teksti:#f1f8f3;--himmea:#9fc4b1;--viiva:#20503e;--a:#d6f249}
 :root[data-teema=nurmi] th,:root[data-teema=nurmi] th:first-child{background:#174334}
-:root[data-teema=nurmi] .banneri{background:linear-gradient(100deg,var(--vari),#12372a 70%)}
 :root[data-teema=nurmi] .liigat button[aria-pressed=true],:root[data-teema=nurmi] nav button[aria-pressed=true],:root[data-teema=nurmi] .valilehdet button[aria-pressed=true]{border-color:#d6f249}
 :root[data-teema=nurmi] :is(#ala,.ala) button[aria-pressed=true]{background:#d6f249;border-color:#d6f249;color:#0b261d}
 :root[data-teema=nurmi] .kisa .nuppi{background:#20503e}
@@ -1311,11 +1315,6 @@ body:has(#seura:not(:empty)) #muu,body:has(#seura:not(:empty)) #nhl{display:none
 .paattyneet summary{cursor:pointer;padding:10px 0;font-weight:600;font-size:14px}
 @media(prefers-reduced-motion:reduce){.pallo{animation:none}}
 .kopioi{background:none;border:1px solid var(--viiva);border-radius:99px;padding:6px 12px;color:var(--himmea);font-size:12px;font-weight:600;cursor:pointer;margin:0 6px 6px 0}
-/* --- Sarjan nimi isona keskellä palkkia; logo pysyy vasemmalla --- */
-.banneri{justify-content:center;min-height:116px;max-width:760px;margin-left:auto;margin-right:auto;padding-top:18px;padding-bottom:18px}.banneri>img{position:absolute;left:24px;top:50%;transform:translateY(-50%);z-index:1}
-.banneri>div{position:relative;z-index:1;text-align:center;padding:0 80px}
-.banneri h2{margin:0;font-size:64px;line-height:1;text-transform:uppercase;letter-spacing:4px}
-@media(max-width:600px){.banneri{min-height:110px;padding:14px 10px}.banneri>img{left:10px;width:40px;height:40px}.banneri>div{padding:0 46px}.banneri h2{font-size:min(44px,9.4vw);letter-spacing:1px}}
 """
 
 SKRIPTI = r"""// Jatko- ja putoamispaikat värillisenä reunana ja selitteenä
@@ -1457,7 +1456,6 @@ const taulu=(id,rivit,s)=>$(id).innerHTML=rivitHtml(rivit,s);
 const lohko=(otsikko,rivit)=>"<h3>"+esc(otsikko)+'</h3><div class="vieri"><table>'+rivitHtml(rivit)+"</table></div>";
 const laukojat=j=>[["Pelaaja","Pelit","Lauk/ott"],...(D.top[j]||[])];
 const nimet=Object.keys(D.j).sort();
-$("pvm").textContent="Tilastot kauden alusta.";
 for(const id of ["a","b"]) $(id).innerHTML=nimet.map(n=>"<option>"+esc(n)+"</option>").join("");
 $("b").selectedIndex=1;
 function kokoonpanoHtml(j){
@@ -1961,11 +1959,36 @@ function lataa(i){
   .then(t=>{Object.assign(D.liigat[i-1],t,{ladattu:true});}).catch(e=>{delete haut[i]; throw e;});
  return haut[i];
 }
+// Sarjan nimi: kirjaimet kääntyvät paikalleen kuin tulostaululla ja kulmamerkit piirtyvät logon ympärille.
+// Nauha rakennetaan uudelleen vain sarjan vaihtuessa, ettei animaatio toistu turhaan.
+const LAATAT="ABCDEFGHIJKLMNOPRSTUVY";
+let nauhanNimi="", nauhaAjastimet=[];
+function piirraNauha(sarja){
+ if(sarja.nimi==nauhanNimi) return;
+ nauhanNimi=sarja.nimi;
+ nauhaAjastimet.forEach(clearTimeout); nauhaAjastimet=[];
+ const el=$("banneri"), tanaan=valittuLiiga<0;
+ el.innerHTML='<span class="tunnus">'+(sarja.logo?'<img alt="" src="'+att(sarja.logo)+'">':"<b>"+(tanaan?"★":esc(sarja.nimi[0]))+"</b>")
+  +'<svg viewBox="0 0 52 52" aria-hidden="true"><path d="M2 16V2H16"/><path d="M50 36V50H36"/></svg></span><h2 aria-label="'+att(sarja.nimi)+'">'
+  +[...sarja.nimi].map((k,i)=>'<b aria-hidden="true" style="--i:'+i+'">'+(k==" "?"&nbsp;":esc(k))+"</b>").join("")+"</h2>"
+  +(tanaan?"":"<small>Päivitetty<br>"+esc(D.pvm.slice(0,6))+"</small>");
+ el.classList.remove("vaihtui");
+ if(matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+ void el.offsetWidth; el.classList.add("vaihtui");
+ el.querySelectorAll("h2 b").forEach((b,i)=>{
+  const oikea=b.textContent; if(!oikea.trim()) return;
+  const vaihda=(ms,m)=>nauhaAjastimet.push(setTimeout(()=>{b.textContent=m;},100+i*55+ms));
+  b.style.width=b.getBoundingClientRect().width+"px"; // leveys pysyy, ettei nimi nytkähtele
+  b.textContent=LAATAT[(i*7+3)%LAATAT.length];
+  vaihda(122,LAATAT[(i*7+8)%LAATAT.length]); vaihda(245,oikea);
+  nauhaAjastimet.push(setTimeout(()=>{b.style.width="";},600+i*55));
+ });
+}
 function naytaLiiga(){
  $("liigat").innerHTML='<button data-liiga="-1" aria-pressed="'+(valittuLiiga<0)+'"><span class="merkki">★</span>Tänään</button>'+[{nimi:"NHL",logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"},...D.liigat].map((l,i)=>'<button data-liiga="'+i+'" aria-pressed="'+(i==valittuLiiga)+'">'+(l.logo?'<img alt="" src="'+esc(l.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':'<span class="merkki">'+esc(l.nimi[0])+"</span>")+esc(l.nimi)+"</button>").filter((h,i)=>nakyy(i)||i==valittuLiiga).join("");
  const sarja=valittuLiiga<0?{nimi:"Tänään",kiekko:true}:valittuLiiga?D.liigat[valittuLiiga-1]:{nimi:"NHL",kiekko:true,logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"};
  document.body.dataset.laji=sarja.kiekko?"jaa":sarja.koris?"kori":"futis";
- $("banneri").innerHTML=(sarja.logo?'<img alt="" src="'+esc(sarja.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':"")+"<div><h2>"+esc(sarja.nimi)+"</h2><span>"+(valittuLiiga<0?"Tänään ja ensi yönä":"Tulokset, ottelut ja tilastot · päivitetty "+D.pvm)+"</span></div>";
+ piirraNauha(sarja);
  $("nhl").hidden=valittuLiiga!=0; $("muu").hidden=valittuLiiga==0;
  const odottaa=valittuLiiga>0&&!D.liigat[valittuLiiga-1].ladattu;
  if(odottaa){
