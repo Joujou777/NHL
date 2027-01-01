@@ -1277,6 +1277,7 @@ body:has(#seura:not(:empty)) #muu,body:has(#seura:not(:empty)) #nhl{display:none
 .tanaan li{grid-template-columns:46px minmax(0,1fr) minmax(34px,max-content) minmax(0,1fr)}@media(max-width:400px){.tanaan li{gap:0 5px;font-size:13px}.tanaan span{gap:4px}.tanaan img{width:18px;height:18px}}.tanaan em{font:700 17px 'Barlow Condensed',system-ui,sans-serif;white-space:nowrap}
 .tanaan li.pre em{font-weight:400}.tanaan li.in{cursor:default}.tanaan li.in em{color:var(--teksti);font-size:20px}
 .tanaan time.live{color:#ef4444}.tanaan li.post time{font-size:13px;color:var(--himmea)}.tanaan li.post time small{color:var(--himmea)}
+.tanaan img[src*="/nhl/svg/"]{margin:0 4px;transform:scale(1.7)}
 .pallo{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-right:8px;animation:syke 1.4s infinite}@keyframes syke{50%{opacity:.25}}
 .paattyneet summary{cursor:pointer;padding:10px 0;font-weight:600;font-size:14px}
 @media(prefers-reduced-motion:reduce){.pallo{animation:none}}
