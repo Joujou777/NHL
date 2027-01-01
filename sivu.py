@@ -522,17 +522,14 @@ def sm_liiga():
         headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=30, context=CTX) as r:
         ottelut = sorted(json.load(r), key=lambda o: o["start"])
-    liiga = {"nimi": "Liiga", "koris": False, "kiekko": True, "tulokset": [], "tulevat": []}
+    liiga = {"nimi": "Liiga", "koris": False, "kiekko": True, "tulokset": [], "tulevat": [],
+             "logo": "https://liiga.fi/favicon.ico"}
     taulu = defaultdict(lambda: [0] * 6)  # ottelut, V, JV, JH, H, pisteet
     tehdyt, lokit, pelatut = defaultdict(int), defaultdict(list), []
     syotot = defaultdict(int)
     for o in ottelut:
         k, v = o["homeTeam"], o["awayTeam"]
         nimet = (k["teamName"], v["teamName"])
-        halli = (o.get("iceRink") or {}).get("name")
-        if halli:
-            liiga.setdefault("paikat", {})[o["start"] + "|" + nimet[0]] = halli
-            liiga.setdefault("kentat", {})[nimet[0]] = halli
         peli = [o["start"], nimet[0], "", k.get("goals", ""), nimet[1], "", v.get("goals", ""), [[], []]]
         if not o.get("ended"):
             liiga["tulevat"].append(peli)
