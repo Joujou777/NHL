@@ -1206,6 +1206,7 @@ body[data-laji=jaa]{--laji:#3b82f6}body[data-laji=kori]{--laji:#f97316}body[data
 /* --- Teemat ja teemanappi --- */
 .ylapalkki{display:flex;align-items:center;justify-content:space-between;gap:12px}
 /* --- Sarjan nimi kapeassa nauhassa --- */
+.banneri[hidden]{display:none!important}
 .banneri{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;height:60px;margin:12px 0 4px;padding:0 14px;border-radius:10px;color:#fff;background:linear-gradient(90deg,var(--vari),color-mix(in srgb,var(--vari) 18%,#14161c))}
 .banneri .tunnus{position:relative;flex:none;width:40px;height:40px}.banneri .tunnus img,.banneri .tunnus>b{display:flex;align-items:center;justify-content:center;width:40px;height:40px;margin:0;padding:3px;box-sizing:border-box;object-fit:contain;background:#fff;color:#0b0d10;border-radius:8px;font-size:20px}
 .banneri .tunnus svg{position:absolute;left:-6px;top:-6px;width:52px;height:52px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round}
@@ -1989,6 +1990,7 @@ function naytaLiiga(){
  const sarja=valittuLiiga<0?{nimi:"Tänään",kiekko:true}:valittuLiiga?D.liigat[valittuLiiga-1]:{nimi:"NHL",kiekko:true,logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"};
  document.body.dataset.laji=sarja.kiekko?"jaa":sarja.koris?"kori":"futis";
  piirraNauha(sarja);
+ $("banneri").hidden=valittuLiiga<0; // Tänään-sivulla ei ole nimipalkkia
  $("nhl").hidden=valittuLiiga!=0; $("muu").hidden=valittuLiiga==0;
  const odottaa=valittuLiiga>0&&!D.liigat[valittuLiiga-1].ladattu;
  if(odottaa){
