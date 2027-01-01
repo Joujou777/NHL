@@ -1896,7 +1896,7 @@ function paaottelu(kaikki){
 }
 // Suomalaiset ja yön tehokkain NHL-pelaaja, kun viime yön tiedot ovat tuoreet.
 function nostot(){
- if(!nakyy(0)||Date.now()-Date.parse(D.yo.pvm)>3*864e5) return "";
+ if(!nakyy(0)||Date.now()-Date.parse(D.yo.pvm)>3*864e5) return {suomi:"",tahti:""};
  const avaa=id=>D.pel.some(p=>p[8]==id)?' data-pelaaja="'+id+'"':"";
  const rivi=(id,nimi,ala,saldo)=>"<li"+avaa(id)+">"+kasvo(D.kuva[id])+'<span class="kuka"><b>'+esc(nimi)+"</b><small>"+ala+"</small></span>"+saldo+"</li>";
  const kortti=(otsikko,rivit)=>'<section class="nosto"><h3>'+otsikko+'</h3><ul class="suomilista">'+rivit+"</ul></section>";
@@ -1908,8 +1908,8 @@ function nostot(){
  let tahti="";
  if(paras){const t=paras.t;
   tahti=rivi(t[0],t[1],t[2]+" maalia, "+t[3]+" syöttöä · "+esc(paras.j.join("–")),'<span class="saldo pisteilla"><b>'+(t[2]+t[3])+"</b><small>pistettä</small></span>");}
- const osat=(suomi?kortti("Suomalaiset viime yönä",suomi):"")+(tahti?kortti("Yön tehokkain pelaaja",tahti):"");
- return osat?'<div class="nostot">'+osat+"</div>":"";
+ const osio_=(otsikko,rivit)=>rivit?'<div class="nostot">'+kortti(otsikko,rivit)+"</div>":"";
+ return {suomi:osio_("Suomalaiset viime yönä",suomi),tahti:osio_("Yön tehokkain pelaaja",tahti)};
 }
 setInterval(()=>document.querySelectorAll("[data-alkaa]").forEach(e=>e.textContent=alkaa(e.dataset.alkaa)),15e3);
 document.addEventListener("click",e=>{
@@ -1937,11 +1937,12 @@ function tanaanHtml(){
  const tulevat_=ryhmat(p=>p.tila=="pre"||p.tila=="muu"), paattyneet=kaikki.filter(([s,p])=>p.tila=="post").length;
  const tieto=liveHaettu?"Tulokset päivitetty "+new Date(liveHaettu).toLocaleTimeString("fi-FI",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+(liveVirhe?" · osa hauista epäonnistui":"")
   :liveVirhe?"Live-tuloksia ei saatu haettua. Näytetään otteluohjelma.":"Haetaan live-tuloksia…";
- return paaottelu(kaikki)+nostot()+'<p class="vihje">'+tieto+"</p>"+(suosikit.length?"":'<p class="vihje">Avaa joukkueen sivu ja paina tähteä, niin sen ottelut näkyvät tässä ylimpänä.</p>')
+ const nosto=nostot();
+ return paaottelu(kaikki)+nosto.tahti+'<p class="vihje">'+tieto+"</p>"+(suosikit.length?"":'<p class="vihje">Avaa joukkueen sivu ja paina tähteä, niin sen ottelut näkyvät tässä ylimpänä.</p>')
   +(live.length?osio('<i class="pallo"></i>Käynnissä nyt',live.map(([s,p])=>rivi(s,p,true)).join("")):"")
   +(omat.length?osio("★ Omat joukkueet",omat.map(([s,p])=>rivi(s,p,true)).join("")):"")
   +(tulevat_?'<div class="tanaan-sarjat">'+tulevat_+"</div>":live.length?"":"<p>Ei tulevia otteluita lähituntien aikana.</p>")
-  +(paattyneet?'<details class="paattyneet"><summary>Päättyneet ottelut ('+paattyneet+')</summary><div class="tanaan-sarjat">'+ryhmat(p=>p.tila=="post")+"</div></details>":"");
+  +(paattyneet?'<details class="paattyneet"><summary>Päättyneet ottelut ('+paattyneet+')</summary><div class="tanaan-sarjat">'+ryhmat(p=>p.tila=="post")+"</div></details>":"")+nosto.suomi;
 }
 function piirraTanaan(){
  if(valittuLiiga>=0) return;
