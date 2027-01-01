@@ -576,7 +576,8 @@ def sm_liiga():
     else:
         print("Liiga: jäähytietoja ei löytynyt")
     liiga["taulukot"] = [["Sarjataulukko", [[n, "", 0, r] for n, r in
-                          sorted(taulu.items(), key=lambda x: -x[1][5])]]]
+                          sorted(taulu.items(),
+                          key=lambda x: (-x[1][5], -x[1][5] / x[1][0]))]]]
     liiga["joukkueet"] = joukkuetilastot(pelatut, False)
     liiga["porssi"] = sorted(([n, j, m] for (n, j), m in tehdyt.items()), key=lambda r: -r[2])[:20]
     # pistepörssi: pelaaja, joukkue, maalit, syötöt, pisteet (tasapisteissä maalit ratkaisevat)
@@ -1153,6 +1154,7 @@ th:first-child{background:#181c23}
 td:last-child,th:last-child{padding-right:8px}
 td img{width:18px;height:18px;margin-right:4px}
 td .av,td .kasvo{width:28px!important;height:28px!important;margin-right:6px}
+td i.kasvo{display:inline-block;vertical-align:middle}
 td .av img{width:100%;height:100%}
 td i{display:none}
 td .vire{gap:2px}
@@ -1455,7 +1457,7 @@ function nhlJoukkue(j){
  return {nimi:j,logo:"https://assets.nhle.com/logos/nhl/svg/"+encodeURIComponent(j)+"_light.svg",sija:sija,
   vire:pelit.map(t=>{const m=(t[1]==j?t[3]>t[4]:t[4]>t[3])?"V":"H";return D.jatkot.includes(t[0]+"|"+t[1])?m.toLowerCase():m;}).join("")};
 }
-const solu=c=>D.kuvat[c]?kasvo(D.kuvat[c])+esc(c):D.j[c]?'<img alt="" src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(c)+'_dark.svg">'+esc(c):esc(c===null?"-":c);
+const solu=c=>D.kuvat[c]?kasvo(D.kuvat[c])+esc(c):/^\p{Lu}\. /u.test(c)?'<i class="kasvo"></i>'+esc(c):D.j[c]?'<img alt="" src="https://assets.nhle.com/logos/nhl/svg/'+encodeURIComponent(c)+'_dark.svg">'+esc(c):esc(c===null?"-":c);
 const rivitHtml=(rivit,s)=>{
  const max=s===undefined?0:Math.max(...rivit.slice(1).map(r=>+r[s]||0));
  return rivit.map((r,i)=>"<tr>"+r.map((c,k)=>(i?"<td>":"<th>")+solu(c)+(i&&k===s&&max>0?'<i style="width:'+Math.max(0,100*c/max)+'%"></i>':"")+(i?"</td>":"</th>")).join("")+"</tr>").join("");
@@ -1658,7 +1660,7 @@ function kisa(rivit){
   +r.osat.map(o=>'<i style="width:'+100*o/m+'%"></i>').join("")+'</span></span><span class="luku">'+r.summa+"</span></li>").join("")+"</ol>";
 }
 function liigaKisa(l){
- const vari=l.koris?"#f97316":"#22c55e";
+ const vari=l.koris?"#f97316":l.kiekko?"#3b82f6":"#22c55e";
  if(l.pelaajat) return "<h3>Pisteet per ottelu, kärki</h3>"+kisa(l.pelaajat[0].map(r=>({nimi:r[0],ala:r[1]+", "+r[2]+" ottelua",kuva:pieni((l.kuvat||{})[r[0]]),osat:[r[3]],summa:r[3],vari})));
  if(l.porssi&&l.porssi.length) return "<h3>Maalikuninkuuden kärki</h3>"+kisa(l.porssi.map(r=>({nimi:r[0],ala:r[1],kuva:(l.logot||{})[r[1]],seura:true,osat:[r[2]],summa:r[2],vari})));
  return "";
@@ -2305,7 +2307,7 @@ LYHYET = {
         "Minnesota Timberwolves", "New Orleans Pelicans", "New York Knicks", "Oklahoma City Thunder",
         "Orlando Magic", "Philadelphia 76ers", "Phoenix Suns", "Sacramento Kings",
         "San Antonio Spurs", "Toronto Raptors", "Utah Jazz", "Washington Wizards")},
-    "Portland Trail Blazers": "Blazers",
+    "Portland Trail Blazers": "Blazers", "Minnesota Timberwolves": "Wolves",
     # Valioliiga
     "AFC Bournemouth": "Bournemouth", "Brighton & Hove Albion": "Brighton", "Coventry City": "Coventry",
     "Crystal Palace": "C. Palace", "Hull City": "Hull", "Ipswich Town": "Ipswich", "Leeds United": "Leeds",
