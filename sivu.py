@@ -1224,6 +1224,14 @@ body:has(#seura:not(:empty)) #muu,body:has(#seura:not(:empty)) #nhl{display:none
 :root[data-teema] .kisa .nuppi.seura{background:#fff;color:#0b0d10}
 :root[data-teema=jaa] body[data-laji=futis]{--laji:#15803d}:root[data-teema=jaa] body[data-laji=kori]{--laji:#c2410c}:root[data-teema=jaa] body[data-laji=jaa]{--laji:#1d4ed8}
 :root[data-teema=jaa] .kasvo,:root[data-teema=jaa] .av,:root[data-teema=jaa] .av img{background:#dbe4f0}:root[data-teema=jaa] .av{color:#1e293b}
+/* --- NHL-tuloskortit: pistemiehet avautuvat painamalla --- */
+#yo{align-items:start}
+.nhlpeli .avaa,.nhlpeli .koko{display:block;margin:0 auto;background:none;border:1px solid var(--viiva);border-radius:99px;padding:7px 16px;color:var(--teksti);font-size:13px;font-weight:600;cursor:pointer}
+.nhlpeli .avaa::after{content:" ▾"}.nhlpeli.auki .avaa::after{content:" ▴"}
+.nhlpeli .lisat{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .3s ease,visibility .3s}
+.nhlpeli .lisat>div{overflow:hidden;min-height:0}.nhlpeli.auki .lisat{grid-template-rows:1fr;visibility:visible}
+.nhlpeli .koko{margin-top:14px}
+@media(prefers-reduced-motion:reduce){.nhlpeli .lisat{transition:none}}
 """
 
 SKRIPTI = r"""const VARIT={ANA:"#f47a38",BOS:"#ffb81c",BUF:"#003087",CGY:"#c8102e",CAR:"#ce1126",CHI:"#cf0a2c",COL:"#6f263d",CBJ:"#002654",DAL:"#006847",DET:"#ce1126",EDM:"#ff4c00",FLA:"#c8102e",LAK:"#111111",MIN:"#154734",MTL:"#af1e2d",NSH:"#ffb81c",NJD:"#ce1126",NYI:"#00539b",NYR:"#0038a8",OTT:"#c52032",PHI:"#f74902",PIT:"#fcb514",SJS:"#006d75",SEA:"#001628",STL:"#002f87",TBL:"#002868",TOR:"#00205b",UTA:"#6cace4",VAN:"#00205b",VGK:"#b4975a",WSH:"#c8102e",WPG:"#041e42"};
@@ -1474,7 +1482,13 @@ $("yootsikko").textContent="Tulokset yöltä "+pv(new Date(Date.parse(D.yo.pvm)+
 $("porssi").closest(".vieri").insertAdjacentHTML("beforebegin",kisa(D.porssi.slice(0,8).map(r=>({nimi:r[0],ala:r[1]+", "+r[3]+" maalia + "+r[4]+" syöttöä",kuva:D.kuvat[r[0]],osat:[r[3],r[4]],summa:r[5],vari:vari(r[1])}))));
 const klikattava=id=>D.pel.some(p=>p[8]==id)?' data-pelaaja="'+id+'"':"";
 const tulosLogo=(j,havio)=>havio?logo(j).replace("<img ",'<img class="havio" '):logo(j);
-$("yo").innerHTML=D.yo.pelit.map((g,i)=>'<div class="kortti avattava duo" data-nhlpeli="'+i+'" style="--v1:'+vari(g[0])+";--v2:"+vari(g[1])+'"><p>'+esc(D.paikat[D.yo.pvm+"|"+g[0]]||"")+'</p><div class="tulos luku">'+tulosLogo(g[0],g[2]<g[3])+"<span>"+g[2]+" - "+g[3]+"</span>"+tulosLogo(g[1],g[3]<g[2])+"</div>"+g[4].map(t=>'<div class="pelaaja"'+klikattava(t[0])+">"+kasvo(D.kuva[t[0]])+"<div><b>"+esc(t[1])+"</b><br>"+t[2]+"+"+t[3]+", "+t[4]+" laukausta</div></div>").join("")+"</div>").join("");
+$("yo").innerHTML=D.yo.pelit.map((g,i)=>'<div class="kortti avattava duo nhlpeli" style="--v1:'+vari(g[0])+";--v2:"+vari(g[1])+'"><p>'+esc(D.paikat[D.yo.pvm+"|"+g[0]]||"")+'</p><div class="tulos luku">'+tulosLogo(g[0],g[2]<g[3])+"<span>"+g[2]+" - "+g[3]+"</span>"+tulosLogo(g[1],g[3]<g[2])+'</div><button class="avaa" aria-expanded="false">Pistemiehet</button><div class="lisat"><div>'+g[4].map(t=>'<div class="pelaaja"'+klikattava(t[0])+">"+kasvo(D.kuva[t[0]])+"<div><b>"+esc(t[1])+"</b><br>"+t[2]+"+"+t[3]+", "+t[4]+(t[4]==1?" laukaus":" laukausta")+"</div></div>").join("")+'<button class="koko" data-nhlpeli="'+i+'">Koko ottelun tilastot</button></div></div></div>').join("");
+// Kortin painallus avaa ja sulkee pistemiehet.
+document.addEventListener("click",e=>{
+ const k=e.target.closest(".nhlpeli");
+ if(!k||e.target.closest("[data-pelaaja],[data-nhlpeli]")) return;
+ k.querySelector(".avaa").setAttribute("aria-expanded",k.classList.toggle("auki"));
+});
 $("suomi").innerHTML=D.suomi.filter(f=>f[3]==D.yo.pvm).map(f=>'<div class="kortti"><div class="pelaaja"'+klikattava(f[0])+">"+kasvo(D.kuva[f[0]])+"<div><h3>"+esc(f[1])+"</h3>"+logo(f[2])+" vs "+esc(f[4])+"</div></div><p>"+esc(f[5])+"</p></div>").join("")||"<p>Ei suomalaisia viime yön peleissä.</p>";
 document.addEventListener("click",e=>{
  const el=e.target.closest("[data-pelaaja]"); if(!el) return;
