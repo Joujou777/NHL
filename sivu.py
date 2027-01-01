@@ -1033,7 +1033,6 @@ POHJA = r"""<!doctype html><html lang="fi"><head><meta charset="utf-8">
 <section id="s-yo"><h2 id="yootsikko"></h2><div id="yoavattu"></div><div id="yo" class="kortit"></div><h2>Suomalaiset</h2><div id="suomi"></div></section>
 <section id="s-peliaika"><p>Keskimääräinen jääaika minuutteina: viimeiset 5 peliä verrattuna kauteen (väh. 10 peliä).</p><div class="rinnan"><div><h2>Rooli kasvaa</h2><div class="vieri"><table id="aikaylos"></table></div></div><div><h2>Rooli pienenee</h2><div class="vieri"><table id="aikaalas"></table></div></div></div></section>
 <section id="s-ottelut">
-<details><summary>Omat suosikkijoukkueet</summary><div id="suosikit"></div></details>
 <select id="ottelu"></select><div id="nhlselite"></div><div id="kortit" class="kortit"></div>
 <select id="a" aria-label="Kotijoukkue"></select> <select id="b" aria-label="Vierasjoukkue"></select>
 <div id="vert"></div>
@@ -1043,6 +1042,7 @@ POHJA = r"""<!doctype html><html lang="fi"><head><meta charset="utf-8">
 <section id="s-vire"><p>Viimeiset 10 peliä.</p><div class="vieri"><table id="joukkueet"></table></div></section>
 <section id="s-mv"><p>Vähintään 5 ottelua pelanneet.</p><div class="vieri"><table id="vahdit"></table></div></section>
 <section id="s-porssi"><div class="vieri"><table id="porssi"></table></div></section>
+<section id="s-suosikit"><p>Valittujen joukkueiden ottelut näytetään ensimmäisinä.</p><div id="suosikit" class="valitsin"></div></section>
 <section id="s-sarja"><div id="sarja" class="rinnan"></div></section>
 <section id="s-kv"><div class="rinnan"><div><h2>Parhaat kotijoukkueet</h2><div class="vieri"><table id="koti"></table></div></div><div><h2>Parhaat vierasjoukkueet</h2><div class="vieri"><table id="vieras"></table></div></div></div></section>
 <section id="s-yvav"><div class="vieri"><table id="yvav"></table></div></section>
@@ -1215,7 +1215,9 @@ body[data-laji=jaa]{--laji:#3b82f6}body[data-laji=kori]{--laji:#f97316}body[data
 .sivunapit button[aria-expanded=true]{border-color:var(--teksti)}
 .sivunapit em{font-style:normal}@media(max-width:600px){.sivunapit button{width:40px;height:40px;padding:0;justify-content:center;font-size:18px}.sivunapit em{display:none}}
 .sivupaneeli{background:var(--kortti);border:1px solid var(--viiva);border-radius:10px;padding:4px 16px 12px;margin:0 0 14px;font-size:14px;line-height:1.5}.sivupaneeli[hidden]{display:none}.sivupaneeli h3{margin:14px 0 8px}.sivupaneeli ul{padding-left:18px;margin:0}
-.valinnat{display:flex;flex-wrap:wrap;gap:8px}.valinnat label,.valinnat button{white-space:nowrap;display:flex;align-items:center;gap:6px;border:1px solid var(--viiva);border-radius:99px;padding:7px 12px;background:none;color:var(--teksti);font-size:13px;cursor:pointer}
+.valinnat{display:flex;flex-wrap:wrap;gap:8px}.valinnat button{white-space:nowrap;display:flex;align-items:center;gap:6px;border:1px solid var(--viiva);border-radius:99px;padding:7px 12px;background:none;color:var(--teksti);font-size:13px;cursor:pointer}
+.valinnat button[aria-pressed=true]{border-color:var(--teksti);font-weight:600}.valinnat button[aria-pressed=false]{color:var(--himmea)}
+body{touch-action:pan-y pinch-zoom;overflow-x:clip}
 #teemat i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 1px #8888}
 #teemat{display:flex;flex-wrap:wrap;gap:8px}
 #teemat button{display:flex;align-items:center;gap:8px;background:var(--kortti);border:1px solid var(--viiva);border-radius:99px;padding:8px 12px;font-size:13px}
@@ -1495,7 +1497,7 @@ const oma=o=>suosikit.includes(o[1])||suosikit.includes(o[2]);
 const aika=t=>new Date(t).toLocaleString("fi-FI",{weekday:"short",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
 function piirraOttelut(){
 tulevat.sort((p,q)=>oma(q)-oma(p)||p[0].localeCompare(q[0]));
-$("suosikit").innerHTML=nimet.map(n=>'<button data-suosikki="'+esc(n)+'" aria-pressed="'+suosikit.includes(n)+'">'+logo(n)+"</button>").join("");
+$("suosikit").innerHTML=nimet.map(n=>'<button data-suosikki="'+esc(n)+'" aria-pressed="'+suosikit.includes(n)+'">'+logo(n)+esc(n)+"</button>").join("");
 $("ottelu").innerHTML=tulevat.length
  ?tulevat.map((o,i)=>'<option value="'+i+'">'+esc(aika(o[0])+"  "+o[1]+" - "+o[2]+(o[3]?" (käynnissä)":"")+(o[4]?", "+o[1]+" toinen ilta peräkkäin":"")+(o[5]?", "+o[2]+" toinen ilta peräkkäin":""))+"</option>").join("")
  :"<option>Ei tulevia otteluita, valitse joukkueet alta</option>";
@@ -1609,9 +1611,9 @@ document.addEventListener("click",e=>{
 const ajat=D.pel.filter(p=>p[2]>=10).map(p=>[p[0],p[1],p[9],p[10],+(p[10]-p[9]).toFixed(1)]).sort((a,b)=>b[4]-a[4]);
 const aikaotsikko=["Pelaaja","Joukkue","Kausi","Viim. 5","Ero"];
 taulu("aikaylos",[aikaotsikko,...ajat.slice(0,15)]); taulu("aikaalas",[aikaotsikko,...ajat.slice(-15).reverse()]);
-const nimike={yo:"Tulokset",ottelut:"Ottelut",sarja:"Sarjataulukko",porssi:"Pistepörssi",haku:"Pelaajahaku",kuumat:"Kuumat pelaajat",peliaika:"Peliaika",mv:"Maalivahdit",vire:"Vire",kv:"Koti ja vieras",yvav:"Yli- ja alivoima",jaahyt:"Jäähyt"};
+const nimike={yo:"Tulokset",ottelut:"Ottelut",sarja:"Sarjataulukko",porssi:"Pistepörssi",haku:"Pelaajahaku",kuumat:"Kuumat pelaajat",peliaika:"Peliaika",mv:"Maalivahdit",vire:"Vire",kv:"Koti ja vieras",yvav:"Yli- ja alivoima",jaahyt:"Jäähyt",suosikit:"Suosikit"};
 // Neljä päävälilehteä, joiden alla tarkemmat näkymät.
-const RYHMAT={"Tulokset":["yo"],"Ottelut":["ottelut"],"Joukkueet":["sarja","kv","vire","yvav","jaahyt"],"Pelaajat":["porssi","mv","kuumat","peliaika","haku"]};
+const RYHMAT={"Tulokset":["yo"],"Ottelut":["ottelut"],"Joukkueet":["sarja","kv","vire","yvav","jaahyt","suosikit"],"Pelaajat":["porssi","mv","kuumat","peliaika","haku"]};
 const LYHYT={sarja:"Sarjataulukko",porssi:"Pistepörssi",haku:"Haku",kuumat:"Kuumat"};
 let nhlSivu="yo";
 function nayta(){
@@ -1716,7 +1718,7 @@ function liigaHtml(l){
   kuri:[l.kiekko?"Jäähyt":l.koris?"Virheet":"Kortit ja rikkeet",()=>l.kuri?'<div class="rinnan">'+tbl("Joukkueet",l.kuri.jh,l.kuri.j)+(l.kuri.p.length?tbl("Pelaajat",l.kuri.ph,l.kuri.p):"")+"</div>":"<p>Tietoja ei ole saatavilla.</p>"],
   suosikit:["Suosikit",()=>'<p>Valittujen joukkueiden ottelut näytetään ensimmäisinä.</p><div class="valitsin">'+joukkueet.map(n=>'<button data-tahti="'+att(l.nimi+":"+n)+'" aria-pressed="'+suosikit.includes(l.nimi+":"+n)+'">'+tlogo(n)+esc(n)+"</button>").join("")+"</div>"]};
  // samat neljä päävälilehteä kuin NHL:ssä
- const ryhmat={"Tulokset":["tulokset"],"Ottelut":["ottelut","vertailu","suosikit"],"Joukkueet":["sarja","joukkueet","kuri"],"Pelaajat":["pelaajat"]};
+ const ryhmat={"Tulokset":["tulokset"],"Ottelut":["ottelut","vertailu"],"Joukkueet":["sarja","joukkueet","kuri","suosikit"],"Pelaajat":["pelaajat"]};
  const ryhma=Object.values(ryhmat).find(r=>r.includes(liigaSivu));
  const nappi=(k,teksti,on)=>'<button data-sivu="'+k+'" aria-pressed="'+on+'">'+teksti+"</button>";
  const lyhyt={joukkueet:"Tilastot",kuri:l.kiekko?"Jäähyt":l.koris?"Virheet":"Kortit"};
@@ -1962,7 +1964,7 @@ function naytaLiiga(){
  $("liigat").innerHTML='<button data-liiga="-1" aria-pressed="'+(valittuLiiga<0)+'"><span class="merkki">★</span>Tänään</button>'+[{nimi:"NHL",logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"},...D.liigat].map((l,i)=>'<button data-liiga="'+i+'" aria-pressed="'+(i==valittuLiiga)+'">'+(l.logo?'<img alt="" src="'+esc(l.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':'<span class="merkki">'+esc(l.nimi[0])+"</span>")+esc(l.nimi)+"</button>").filter((h,i)=>nakyy(i)||i==valittuLiiga).join("");
  const sarja=valittuLiiga<0?{nimi:"Tänään",kiekko:true}:valittuLiiga?D.liigat[valittuLiiga-1]:{nimi:"NHL",kiekko:true,logo:"https://assets.nhle.com/logos/nhl/svg/NHL_light.svg"};
  document.body.dataset.laji=sarja.kiekko?"jaa":sarja.koris?"kori":"futis";
- $("banneri").innerHTML=(sarja.logo?'<img alt="" src="'+esc(sarja.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':"")+"<div><h2>"+esc(sarja.nimi)+"</h2><span>"+(valittuLiiga<0?"Tänään ja ensi yönä":"Tulokset, ottelut ja tilastot")+" · päivitetty "+D.pvm+"</span></div>";
+ $("banneri").innerHTML=(sarja.logo?'<img alt="" src="'+esc(sarja.logo).replace(/"/g,"&quot;")+'" onerror="this.remove()">':"")+"<div><h2>"+esc(sarja.nimi)+"</h2><span>"+(valittuLiiga<0?"Tänään ja ensi yönä":"Tulokset, ottelut ja tilastot · päivitetty "+D.pvm)+"</span></div>";
  $("nhl").hidden=valittuLiiga!=0; $("muu").hidden=valittuLiiga==0;
  const odottaa=valittuLiiga>0&&!D.liigat[valittuLiiga-1].ladattu;
  if(odottaa){
@@ -2011,7 +2013,7 @@ naytaLiiga();
 // Tietoa- ja Asetukset-painikkeet
 function piirraAsetukset(){
  $("alkusivu").innerHTML=["Tänään",...SARJANIMET].map((n,i)=>'<option value="'+(i?att(n):"")+'"'+((i?n:"")==alkusivu?" selected":"")+">"+esc(n)+"</option>").join("");
- $("sarjavalinnat").innerHTML=SARJANIMET.map((n,i)=>'<label><input type="checkbox" value="'+att(n)+'"'+(nakyy(i)?" checked":"")+">"+esc(n)+"</label>").join("");
+ $("sarjavalinnat").innerHTML=SARJANIMET.map((n,i)=>'<button data-sarja="'+att(n)+'" aria-pressed="'+nakyy(i)+'">'+(nakyy(i)?"✓ ":"")+esc(n)+"</button>").join("");
  $("omatsuosikit").innerHTML=suosikit.length?suosikit.map(k=>'<button data-poista="'+att(k)+'" aria-label="Poista suosikki '+att(k)+'">'+esc(k.includes(":")?k.replace(":"," · "):"NHL · "+k)+" ✕</button>").join(""):'<p class="vihje">Ei vielä suosikkeja. Lisää tähdellä joukkueen sivulta.</p>';
 }
 document.querySelector(".sivunapit").addEventListener("click",e=>{
@@ -2021,9 +2023,10 @@ document.querySelector(".sivunapit").addEventListener("click",e=>{
  $("paivitetty").textContent=D.pvm; piirraAsetukset();
 });
 $("alkusivu").onchange=e=>{alkusivu=e.target.value; tallenna("dc-alku",alkusivu);};
-$("sarjavalinnat").addEventListener("change",e=>{
- const n=e.target.value; piilossa=e.target.checked?piilossa.filter(x=>x!=n):[...piilossa,n];
- tallenna("dc-piilossa",piilossa); naytaLiiga();
+$("sarjavalinnat").addEventListener("click",e=>{
+ const b=e.target.closest("[data-sarja]"); if(!b) return;
+ const n=b.dataset.sarja; piilossa=piilossa.includes(n)?piilossa.filter(x=>x!=n):[...piilossa,n];
+ tallenna("dc-piilossa",piilossa); naytaLiiga(); piirraAsetukset();
 });
 $("omatsuosikit").addEventListener("click",e=>{
  const b=e.target.closest("[data-poista]"); if(!b) return;
@@ -2061,19 +2064,44 @@ function vierittyySivulle(el){
  return false;
 }
 let veto=null;
+const sisalto=()=>valittuLiiga==0?$("nhl"):$("muu");
+function voiSiirtya(suunta){
+ const lehdet=paavalilehdet(), nyt=lehdet.findIndex(b=>b.getAttribute("aria-pressed")=="true");
+ if(nyt>=0&&lehdet[nyt+suunta]) return true;
+ const sarjat=[...$("liigat").querySelectorAll("button")];
+ return !!sarjat[sarjat.findIndex(b=>b.getAttribute("aria-pressed")=="true")+suunta];
+}
+function palauta(v){
+ if(!v||!v.alue) return;
+ v.alue.style.transition="transform .18s ease-out"; v.alue.style.transform="";
+ setTimeout(()=>{v.alue.style.transition="";},200);
+}
 document.addEventListener("touchstart",e=>{
  const t=e.touches[0];
  // ruudun reunat jätetään selaimen omalle takaisin-eleelle
- veto=e.touches.length==1&&t.clientX>24&&t.clientX<innerWidth-24&&!e.target.closest("input,select,textarea,#liigat,svg")&&!vierittyySivulle(e.target)
-  ?{x:t.clientX,y:t.clientY,aika:Date.now()}:null;
+ veto=e.touches.length==1&&t.clientX>20&&t.clientX<innerWidth-20&&!e.target.closest("input,select,textarea,#liigat,.sivupaneeli")&&!vierittyySivulle(e.target)&&!(window.visualViewport?.scale>1.05)
+  ?{x:t.clientX,y:t.clientY,aika:Date.now(),dx:0,alue:null}:null;
 },{passive:true});
-document.addEventListener("touchmove",e=>{if(e.touches.length>1) veto=null;},{passive:true});
-document.addEventListener("touchcancel",()=>{veto=null;},{passive:true});
-document.addEventListener("touchend",e=>{
+document.addEventListener("touchmove",e=>{
  if(!veto) return;
- const t=e.changedTouches[0], dx=t.clientX-veto.x, dy=t.clientY-veto.y, nopea=Date.now()-veto.aika<700;
- veto=null;
- if(nopea&&Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy)&&!(window.visualViewport?.scale>1.05)) siirrySivu(dx<0?1:-1);
+ if(e.touches.length>1){palauta(veto); veto=null; return;}
+ const t=e.touches[0], dx=t.clientX-veto.x, dy=t.clientY-veto.y;
+ if(!veto.alue){ // suunta päätetään heti ensimmäisistä pikseleistä
+  if(Math.abs(dx)<8&&Math.abs(dy)<8) return;
+  if(Math.abs(dx)<Math.abs(dy)){veto=null; return;}
+  veto.alue=sisalto();
+ }
+ veto.dx=dx;
+ veto.alue.style.transform="translateX("+(voiSiirtya(dx<0?1:-1)?dx:dx/5)+"px)";
+},{passive:true});
+document.addEventListener("touchcancel",()=>{palauta(veto); veto=null;},{passive:true});
+document.addEventListener("touchend",()=>{
+ const v=veto; veto=null;
+ if(!v||!v.alue) return;
+ const matka=Math.abs(v.dx), suunta=v.dx<0?1:-1;
+ // riittää joko selvä veto tai lyhyt nopea näpäytys
+ if((matka>60||(matka>25&&matka/(Date.now()-v.aika)>.3))&&voiSiirtya(suunta)){v.alue.style.transform=""; siirrySivu(suunta);}
+ else palauta(v);
 },{passive:true});
 
 // Teeman valinta. Muistetaan tässä selaimessa.
