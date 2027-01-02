@@ -1270,6 +1270,11 @@ body:has(#seura:not(:empty)) #muu,body:has(#seura:not(:empty)) #nhl{display:none
 /* --- Kapeat ruudut ja vaalean teeman kontrastit --- */
 .peli{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.peli>*{min-width:0;overflow-wrap:anywhere}
 @media(max-width:400px){.duo .tulos{font-size:38px;gap:4px}.duo .tulos img,.duo .puoli img{width:48px;height:48px;padding:6px}.duo .puoli img{width:54px;height:54px}}
+/* isommat logot tuloskorteissa; häviäjä vain hieman haaleampi, voittajalla kirkas rengas */
+.duo .tulos img,.duo .puoli img{width:78px;height:78px}
+.duo .tulos img[src*="/nhl/svg/"],.duo .puoli img[src*="/nhl/svg/"]{padding:2px;object-fit:contain}
+.duo .tulos img.havio{opacity:.8}.duo .tulos img:not(.havio){box-shadow:0 0 0 3px #ffffff80}
+@media(max-width:400px){.duo .tulos img,.duo .puoli img{width:68px;height:68px}}
 .pelit i.t,.vire .t{color:#1c1400}
 .pelikortti b{white-space:normal;overflow:visible;line-height:1.25}
 :root[data-teema] .kisa .nuppi.seura{background:#fff;color:#0b0d10}
